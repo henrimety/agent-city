@@ -21,7 +21,7 @@
     font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   header {
-    max-width: 1120px;
+    max-width: 1180px;
     margin: 0 auto;
     padding: 22px 20px 14px;
     display: flex;
@@ -47,7 +47,7 @@
   button:hover { border-color: #9aa6b2; }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   main {
-    max-width: 1120px;
+    max-width: 1180px;
     margin: 0 auto;
     padding: 0 20px 28px;
     display: grid;
@@ -58,13 +58,13 @@
   .cityWrap {
     position: relative;
     width: 100%;
-    height: clamp(380px, 62vh, 640px);
+    height: clamp(420px, 66vh, 700px);
     border: 1px solid var(--line);
     border-radius: 14px;
     overflow: hidden;
     background: #eef5f8;
   }
-  canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  canvas { display: block; width: 100%; height: 100%; }
   aside { display: grid; gap: 16px; }
   section {
     background: var(--card);
@@ -115,13 +115,13 @@
   }
   .muted { color: var(--muted); }
   footer {
-    max-width: 1120px;
+    max-width: 1180px;
     margin: 0 auto;
     padding: 0 20px 30px;
     color: var(--muted);
     font-size: 13px;
   }
-  @media (max-width: 880px) {
+  @media (max-width: 900px) {
     main { grid-template-columns: 1fr; }
     .stats { margin-left: 0; width: 100%; }
   }
@@ -130,7 +130,7 @@
 <body>
 <header>
   <h1>Agent City</h1>
-  <p class="sub">Three agents, four things you've built, one working city.</p>
+  <p class="sub">Three agents, six buildings, one working city.</p>
   <div class="stats">
     <span>Output <b id="statOutput">0</b></span>
     <span>Tasks <b id="statTasks">0</b>/<b id="statTotal">0</b></span>
@@ -171,71 +171,95 @@
 
   var PROJECTS = [
     {
-      id: "guest", name: "Guest Concierge App", district: "Hotel",
+      id: "guest-core", name: "Concierge Core", district: "Hotel",
       color: "#b45309", tint: "#fdebd0",
-      desc: "A prototype concierge for one property: real room types and rates, a chat assistant, live weather, and a map.",
-      tech: ["HTML/JS", "Open-Meteo", "OpenStreetMap"],
-      tasks: ["Room data and rates", "Chat assistant flow", "Live weather feed", "Map integration"]
+      desc: "The main app: property details, the chat assistant, and the guest session flow.",
+      tech: ["HTML/JS", "Chat flow"],
+      tasks: ["Room data and rates", "Chat assistant flow"]
     },
     {
-      id: "northstar", name: "NorthStar Payments", district: "Financial",
+      id: "guest-services", name: "Weather + Map", district: "Hotel",
+      color: "#0369a1", tint: "#dbeafe",
+      desc: "Live weather from Open-Meteo and the neighborhood map.",
+      tech: ["Open-Meteo", "OpenStreetMap"],
+      tasks: ["Live weather feed", "Map integration"]
+    },
+    {
+      id: "northstar-marketing", name: "Marketing Site", district: "Financial",
       color: "#047857", tint: "#d9f0e3",
-      desc: "A marketing site plus a merchant app, built as a static site on GitHub Pages.",
-      tech: ["HTML/CSS/JS", "GitHub Pages"],
-      tasks: ["Marketing pages", "Merchant app shell", "Hosting and deploy"]
+      desc: "The public site for NorthStar Payments, served from GitHub Pages.",
+      tech: ["HTML/CSS", "GitHub Pages"],
+      tasks: ["Pages configuration", "Shared styling"]
     },
     {
-      id: "portfolio", name: "Portfolio sites", district: "Web",
+      id: "northstar-merchant", name: "Merchant App", district: "Financial",
+      color: "#0e7490", tint: "#d9eef2",
+      desc: "The merchant-facing app shell, also hosted on Pages.",
+      tech: ["HTML/JS", "Static hosting"],
+      tasks: ["App shell", "Hosting and deploy"]
+    },
+    {
+      id: "hermes-session", name: "Session Files", district: "Operations",
       color: "#6d28d9", tint: "#ece5fb",
-      desc: "The GitHub Pages sites that host the guest app and the NorthStar app.",
-      tech: ["GitHub Pages", "Static hosting"],
-      tasks: ["Pages configuration", "Shared styling", "Links and metadata"]
+      desc: "The session state this assistant works from.",
+      tech: ["Local files", "Agent runtime"],
+      tasks: ["Session files", "Browser automation"]
     },
     {
-      id: "hermes", name: "Hermes assistant", district: "Operations",
+      id: "hermes-deploy", name: "Deploy & Verify", district: "Operations",
       color: "#0f766e", tint: "#d6f0ec",
-      desc: "The assistant running this session: files, browser automation, and deploys.",
-      tech: ["Agent orchestration", "Browser automation"],
-      tasks: ["Session files", "Browser automation", "Deploy and verify"]
+      desc: "Publishing the built site and checking that it loads.",
+      tech: ["Git", "GitHub Pages"],
+      tasks: ["Deploy and verify"]
     }
   ];
 
   var AGENT_DEFS = [
-    { id: "mira", name: "Mira", role: "Builder", color: "#2563eb", init: "M" },
-    { id: "owen", name: "Owen", role: "Integrator", color: "#047857", init: "O" },
-    { id: "tess", name: "Tess", role: "Reviewer", color: "#b45309", init: "T" }
+    { id: "mira", name: "Mira", role: "Builder", color: "#2563eb" },
+    { id: "owen", name: "Owen", role: "Integrator", color: "#047857" },
+    { id: "tess", name: "Tess", role: "Reviewer", color: "#b45309" }
   ];
 
   var PIX = 3;
   var C = {
     skyTop: "#cfe3ee", skyMid: "#e6eff3", skyLow: "#f3f0e2",
-    haze: "#b7c8cd", hazeDeep: "#a3b7bd",
     grass: "#cfe0b4", grassDark: "#bfd3a1",
     road: "#4f5661", roadMark: "#e8e6df", side: "#e3e1d9", curb: "#c9c6ba",
     ink: "#1f2937"
   };
 
-  var SPRITE = [
-    "....hh....",
-    "...hhhh...",
-    "...ssss...",
-    "...ssss...",
-    "...ssss...",
-    "..cccccc..",
-    "..cccccc..",
-    "..cccccc..",
-    "...cccc...",
-    "..pp..pp..",
-    "..pp..pp..",
-    "..pp..pp.."
+  var LEGS_A = ["..pp....pp..", "..pp....pp..", "..pp....pp.."];
+  var LEGS_B = ["...pp..pp...", "...pp..pp...", "...pp..pp..."];
+  var SHIRT_ROWS = [
+    ".....hh.....",
+    "....hhhh....",
+    "....ssss....",
+    "....ssss....",
+    "....ssss....",
+    "..ssccccss..",
+    "..cccccccc..",
+    "..cccccccc..",
+    "...cccccc..."
   ];
+
+  function spriteFor(working, frame) {
+    var rows = SHIRT_ROWS.slice();
+    if (working) {
+      rows[5] = "..ssccccss..";
+    } else {
+      rows[5] = "..cccccccc..";
+    }
+    return rows.concat(frame ? LEGS_B : LEGS_A);
+  }
 
   var PALETTE = { h: "#3a2b22", s: "#e2b38d", p: "#3a4450" };
 
   var W = 0, H = 0, DPR = 1;
   var buildings = [];
-  var plaza = { x: 0, y: 0 };
+  var cars = [];
   var particles = [];
+  var roadTop = 300, roadH = 40;
+  var plaza = { x: 0, y: 0 };
   var elapsed = 0;
   var running = true;
   var speed = 1;
@@ -244,9 +268,9 @@
 
   var agents = AGENT_DEFS.map(function (d) {
     return {
-      id: d.id, name: d.name, role: d.role, color: d.color, init: d.init,
+      id: d.id, name: d.name, role: d.role, color: d.color,
       x: 0, y: 0, tx: 0, ty: 0, state: "plaza", timer: 0, target: null,
-      workTimer: 0, status: "Gathering", ps: 3
+      workTimer: 0, status: "Gathering", ps: 3, frame: 0
     };
   });
 
@@ -278,36 +302,57 @@
   }
 
   function layout() {
-    var margin = Math.max(14, W * 0.04);
-    var gap = Math.max(10, Math.min(22, W * 0.02));
-    var avail = W - margin * 2 - gap * (PROJECTS.length - 1);
-    var bw = avail / PROJECTS.length;
-    var roadTop = Math.max(H * 0.46, 300);
-    var roadH = Math.max(28, H * 0.09);
-    var by = Math.max(54, H * 0.10);
-    var bhMax = Math.min(roadTop - by - 14, Math.max(110, H * 0.30));
-    var heights = [1, 0.86, 1.05, 0.9];
+    var margin = Math.max(12, W * 0.035);
+    var gap = Math.max(10, Math.min(20, W * 0.025));
+    var avail = W - margin * 2 - gap * 2;
+    var bw = avail / 3;
+
+    var topY = Math.max(36, H * 0.07);
+    var topH = Math.min(H * 0.34, 220);
+    roadTop = topY + topH + Math.max(24, H * 0.07);
+    roadH = Math.max(30, H * 0.10);
+    var botY = roadTop + roadH + Math.max(20, H * 0.06);
+    var botH = Math.min(topH, H - botY - Math.max(46, H * 0.10));
+    botH = Math.max(80, botH);
+
+    var heights = [1, 0.9, 1.05, 0.95, 1, 0.9];
 
     buildings = PROJECTS.map(function (p, i) {
-      var x = margin + i * (bw + gap);
-      var bh = Math.max(90, Math.round(bhMax * heights[i]));
+      var row = i < 3 ? 0 : 1;
+      var col = i % 3;
+      var x = margin + col * (bw + gap);
+      var y = row === 0 ? topY : botY;
+      var h = Math.max(80, Math.round((row === 0 ? topH : botH) * heights[i]));
       return {
         id: p.id, name: p.name, district: p.district, color: p.color, tint: p.tint,
         desc: p.desc, tech: p.tech, tasks: p.tasks, done: done[p.id],
-        x: x, y: by, w: bw, h: bh,
-        doorX: x + bw / 2, doorY: by + bh + PIX * 4
+        row: row, x: x, y: y, w: bw, h: h,
+        doorX: x + bw / 2,
+        doorY: row === 0 ? y + h + PIX * 5 : y - PIX * 5
       };
     });
 
-    plaza.x = W / 2;
-    plaza.y = Math.min(H - 46, roadTop + roadH + Math.max(70, H * 0.14));
+    plaza.x = Math.round(W / 2);
+    plaza.y = roadTop + Math.round(roadH / 2);
+
+    if (cars.length === 0) {
+      cars = [
+        { x: -80, y: roadTop + PIX * 3, dir: 1, speed: 46, color: "#2f6f8f" },
+        { x: W * 0.4, y: roadTop + roadH - PIX * 7, dir: -1, speed: 38, color: "#b45309" },
+        { x: W * 0.75, y: roadTop + PIX * 3, dir: 1, speed: 54, color: "#4b5563" }
+      ];
+    } else {
+      cars.forEach(function (car, i) {
+        car.y = i % 2 === 0 ? roadTop + PIX * 3 : roadTop + roadH - PIX * 7;
+      });
+    }
   }
 
   function resize() {
     var rect = wrap.getBoundingClientRect();
     DPR = Math.min(2, window.devicePixelRatio || 1);
-    W = Math.max(320, rect.width);
-    H = Math.max(260, rect.height);
+    W = Math.max(340, rect.width);
+    H = Math.max(320, rect.height);
     canvas.width = Math.round(W * DPR);
     canvas.height = Math.round(H * DPR);
     canvas.style.width = W + "px";
@@ -315,7 +360,7 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.imageSmoothingEnabled = false;
     layout();
-    var ps = W < 520 ? 2 : 3;
+    var ps = W < 620 ? 3 : 4;
     agents.forEach(function (a) { a.ps = ps; });
   }
 
@@ -325,8 +370,7 @@
       for (var c = 0; c < row.length; c++) {
         var ch = row[c];
         if (ch === ".") continue;
-        var color = ch === "c" ? shirt : PALETTE[ch];
-        ctx.fillStyle = color;
+        ctx.fillStyle = ch === "c" ? shirt : PALETTE[ch];
         ctx.fillRect(Math.round(x) + c * scale, Math.round(y) + r * scale, scale, scale);
       }
     }
@@ -334,69 +378,65 @@
 
   function drawCloud(x, y, s) {
     ctx.fillStyle = "rgba(255,255,255,0.92)";
-    var o = PIX * 3 * s;
-    ctx.fillRect(x, y + o * 0.4, o * 2, o * 0.8);
-    ctx.fillRect(x + o * 0.6, y, o * 1.4, o * 1.1);
-    ctx.fillRect(x - o * 0.5, y + o * 0.25, o * 1.1, o * 0.9);
+    var o = PIX * 4 * s;
+    ctx.fillRect(x, y + o * 0.45, o * 2, o * 0.8);
+    ctx.fillRect(x + o * 0.6, y, o * 1.5, o * 1.1);
+    ctx.fillRect(x - o * 0.6, y + o * 0.3, o * 1.2, o * 0.9);
   }
 
   function drawSky() {
-    var bands = 10;
+    var bands = 12;
     for (var i = 0; i < bands; i++) {
       var t = i / (bands - 1);
       ctx.fillStyle = t < 0.45 ? C.skyTop : (t < 0.8 ? C.skyMid : C.skyLow);
       ctx.fillRect(0, snap(H * i / bands), W, snap(H / bands) + PIX);
     }
-    // sun
-    var sx = snap(W * 0.86), sy = snap(H * 0.11), s = PIX * 3;
+    var sx = snap(W * 0.86), sy = snap(H * 0.10), s = PIX * 3;
     ctx.fillStyle = "#f6d97a";
     ctx.fillRect(sx, sy, s * 3, s * 3);
-    ctx.fillStyle = "rgba(246,217,122,0.45)";
+    ctx.fillStyle = "rgba(246,217,122,0.4)";
     ctx.fillRect(sx - s, sy + s, s * 5, s);
     ctx.fillRect(sx - s, sy - s, s * 5, s);
 
-    var drift = (elapsed * 2) % (W + 200);
-    drawCloud(-60 + drift, H * 0.12, 1.4);
-    drawCloud(W * 0.42 + Math.sin(elapsed * 0.2) * 6, H * 0.07, 1.0);
+    var drift = (elapsed * 2) % (W + 240);
+    drawCloud(-80 + drift, H * 0.11, 1.5);
+    drawCloud(W * 0.42 + Math.sin(elapsed * 0.2) * 6, H * 0.06, 1.0);
   }
 
-  function drawSkyline(horizonY) {
-    var x = -PIX * 6;
+  function drawDistantBlocks() {
+    var base = roadTop - PIX * 4;
+    var x = -PIX * 8;
     var i = 0;
-    while (x < W + PIX * 6) {
-      var h = PIX * (10 + Math.floor(h2(i * 1.7) * 26));
-      var fade = 0.55 + 0.25 * h2(i * 3.3);
-      ctx.fillStyle = "rgba(150,170,180," + fade.toFixed(2) + ")";
-      ctx.fillRect(Math.round(x), horizonY - h, PIX * 7, h);
-      if (h2(i * 5.1) > 0.72) {
-        ctx.fillStyle = "rgba(120,145,160,0.5)";
-        ctx.fillRect(Math.round(x) + PIX * 2, horizonY - h + PIX * 4, PIX * 3, PIX * 2);
+    while (x < W + PIX * 8) {
+      var h = PIX * (14 + Math.floor(h2(i * 1.7) * 34));
+      ctx.fillStyle = "rgba(150,170,180," + (0.45 + 0.25 * h2(i * 3.3)).toFixed(2) + ")";
+      ctx.fillRect(Math.round(x), base - h, PIX * 8, h);
+      if (h2(i * 5.1) > 0.7) {
+        ctx.fillStyle = "rgba(120,145,160,0.55)";
+        ctx.fillRect(Math.round(x) + PIX * 2, base - h + PIX * 5, PIX * 3, PIX * 2);
       }
-      x += PIX * (8 + Math.floor(h2(i * 7.7) * 10));
+      x += PIX * (11 + Math.floor(h2(i * 7.7) * 12));
       i++;
     }
   }
 
-  function drawGround(roadTop, roadH) {
-    var y0 = roadTop + roadH;
+  function drawGround() {
     ctx.fillStyle = C.grass;
-    ctx.fillRect(0, y0, W, H - y0);
-    // mowed bands
+    ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = C.grassDark;
-    for (var y = y0 + PIX * 6; y < H; y += PIX * 14) {
+    for (var y = PIX * 10; y < H; y += PIX * 18) {
       ctx.fillRect(0, y, W, PIX * 2);
     }
-    // sparse grass pixels
-    for (var i = 0; i < 40; i++) {
+    for (var i = 0; i < 60; i++) {
       var gx = ((i * 137) % Math.floor(W)) + 6;
-      var gy = y0 + PIX * 10 + ((i * 53) % Math.max(10, Math.floor(H - y0 - PIX * 10)));
-      ctx.fillStyle = i % 3 ? "rgba(90,120,70,0.25)" : "rgba(255,255,255,0.25)";
+      var gy = ((i * 53) % Math.floor(H)) + 6;
+      ctx.fillStyle = i % 3 ? "rgba(90,120,70,0.22)" : "rgba(255,255,255,0.22)";
       ctx.fillRect(gx, gy, PIX, PIX);
     }
   }
 
-  function drawRoad(roadTop, roadH) {
-    var side = PIX * 4;
+  function drawRoad() {
+    var side = PIX * 5;
     ctx.fillStyle = C.side;
     ctx.fillRect(0, roadTop - side, W, side);
     ctx.fillRect(0, roadTop + roadH, W, side);
@@ -409,52 +449,61 @@
 
     var cy = roadTop + Math.round(roadH / 2);
     ctx.fillStyle = C.roadMark;
-    for (var x = 0; x < W; x += PIX * 12) {
-      ctx.fillRect(x, cy - PIX / 2, PIX * 6, PIX);
+    for (var x = 0; x < W; x += PIX * 14) {
+      ctx.fillRect(x, cy - PIX / 2, PIX * 7, PIX);
     }
-    // crosswalk near left edge
-    ctx.fillStyle = "rgba(232,230,223,0.75)";
-    for (var c = 0; c < 4; c++) {
-      ctx.fillRect(PIX * 3, roadTop + PIX * 2, PIX * 2, roadH - PIX * 4);
+    // crosswalk
+    for (var c = 0; c < 5; c++) {
+      ctx.fillStyle = "rgba(232,230,223,0.8)";
+      ctx.fillRect(PIX * 4, roadTop + PIX * 2, PIX * 2, roadH - PIX * 4);
     }
   }
 
-  function drawTree(x, y, s) {
+  function drawTree(x, y) {
     ctx.fillStyle = "#6b4a32";
-    ctx.fillRect(x + PIX * 1, y + PIX * 3, PIX, PIX * 5);
+    ctx.fillRect(x + PIX, y + PIX * 4, PIX, PIX * 6);
     ctx.fillStyle = "#4f8a4b";
     ctx.fillRect(x, y, PIX * 4, PIX * 4);
     ctx.fillStyle = "#5f9d58";
     ctx.fillRect(x + PIX, y, PIX * 3, PIX * 2);
     ctx.fillRect(x + PIX, y + PIX * 2, PIX * 2, PIX * 2);
-    ctx.fillStyle = "rgba(255,255,255,0.25)";
+    ctx.fillStyle = "rgba(255,255,255,0.3)";
     ctx.fillRect(x + PIX, y, PIX, PIX);
   }
 
-  function drawCar(x, y, color) {
-    ctx.fillStyle = "rgba(20,30,40,0.18)";
-    ctx.fillRect(x + PIX, y + PIX * 2, PIX * 9, PIX * 6);
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, PIX * 8, PIX * 5);
-    ctx.fillStyle = "rgba(255,255,255,0.7)";
-    ctx.fillRect(x + PIX * 2, y + PIX * 1, PIX * 2, PIX * 2);
-    ctx.fillRect(x + PIX * 5, y + PIX * 1, PIX * 2, PIX * 2);
+  function drawCar(car) {
+    var ps = 2;
+    var x = snap(car.x), y = snap(car.y);
+    ctx.fillStyle = "rgba(20,30,40,0.2)";
+    ctx.fillRect(x + ps, y + ps * 2, ps * 11, ps * 6);
+    ctx.fillStyle = car.color;
+    ctx.fillRect(x, y, ps * 10, ps * 5);
+    ctx.fillRect(x + ps * 3, y - ps * 2, ps * 4, ps * 3);
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    ctx.fillRect(x + ps * 4, y - ps * 2, ps * 2, ps * 2);
     ctx.fillStyle = "#2b323a";
-    ctx.fillRect(x + PIX * 7, y + PIX * 4, PIX, PIX * 2);
+    ctx.fillRect(x + ps, y + ps * 5, ps * 2, ps * 2);
+    ctx.fillRect(x + ps * 7, y + ps * 5, ps * 2, ps * 2);
+    ctx.fillStyle = "#f6d97a";
+    ctx.fillRect(car.dir > 0 ? x + ps * 9 : x, y + ps, ps, ps);
   }
 
-  function drawLamp(x, y) {
-    ctx.fillStyle = "#3b4450";
-    ctx.fillRect(x + PIX / 2 - PIX / 4, y - PIX * 16, PIX / 2, PIX * 16);
-    ctx.fillStyle = "#f2c94c";
-    ctx.fillRect(x - PIX, y - PIX * 18, PIX * 3, PIX * 3);
+  function drawProgress(x, y, w, done, total) {
+    var segs = 10;
+    var segW = (w - PIX * 6) / segs;
+    var filled = Math.round((done / total) * segs);
+    for (var s = 0; s < segs; s++) {
+      ctx.fillStyle = s < filled ? "#0f766e" : "rgba(15,23,42,0.14)";
+      ctx.fillRect(x + PIX * 3 + s * segW, y, segW - PIX, PIX * 4);
+    }
   }
 
   function drawBuilding(b) {
     var x = snap(b.x), y = snap(b.y), w = snap(b.w), h = snap(b.h);
+    var topRow = b.row === 0;
 
     ctx.fillStyle = "rgba(20,30,40,0.18)";
-    ctx.fillRect(x + PIX * 2, y + PIX * 4, w, h);
+    ctx.fillRect(x + PIX * 2, y + (topRow ? PIX * 4 : -PIX * 2), w, h);
 
     ctx.fillStyle = b.tint;
     ctx.fillRect(x, y, w, h);
@@ -462,23 +511,26 @@
     ctx.fillStyle = "rgba(15,23,42,0.07)";
     ctx.fillRect(x, y + Math.round(h * 0.55), w, Math.round(h * 0.45));
 
-    // roof
     ctx.fillStyle = b.color;
     ctx.fillRect(x, y, w, PIX * 4);
     ctx.fillStyle = "rgba(255,255,255,0.28)";
     ctx.fillRect(x, y + PIX * 4, w, PIX);
+
+    if (b.id.length % 2 === 0) {
+      ctx.fillStyle = "rgba(47,62,78,0.5)";
+      ctx.fillRect(x + w - PIX * 8, y + PIX * 6, PIX * 4, PIX * 3);
+    }
+
     ctx.strokeStyle = "rgba(15,23,42,0.25)";
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
 
-    // windows
     var padX = PIX * 6;
-    var top = y + PIX * 7;
+    var top = topRow ? y + PIX * 7 : y + PIX * 30;
     var availW = w - padX * 2;
-    var cols = Math.max(2, Math.floor(availW / (PIX * 9)));
+    var cols = Math.max(2, Math.floor(availW / (PIX * 10)));
     var winW = PIX * 3, winH = PIX * 4, gapX = PIX * 2, gapY = PIX * 3;
-    var rows = Math.max(1, Math.floor((h - top - PIX * 34) / (winH + gapY)));
-    var total = cols * rows;
+    var rows = Math.max(1, Math.floor((h - (top - y) - PIX * 40) / (winH + gapY)));
     var progress = b.done / b.tasks.length;
     var litBias = 0.12 + progress * 0.55 + (b.id.length % 3) * 0.05;
 
@@ -491,48 +543,56 @@
       }
     }
 
-    // progress segments
-    var segY = y + h - PIX * 26;
-    var segs = 12;
-    var segW = (w - PIX * 8) / segs;
-    var filled = Math.round(progress * segs);
-    for (var s2 = 0; s2 < segs; s2++) {
-      ctx.fillStyle = s2 < filled ? "#0f766e" : "rgba(15,23,42,0.14)";
-      ctx.fillRect(x + PIX * 4 + s2 * segW, segY, segW - PIX, PIX * 4);
+    if (topRow) {
+      var sfY = y + h - PIX * 13;
+      for (var xx = x, k = 0; xx < x + w; xx += PIX * 6, k++) {
+        ctx.fillStyle = k % 2 ? b.color : "#f8fafc";
+        ctx.fillRect(xx, sfY - PIX * 5, Math.min(PIX * 6, x + w - xx), PIX * 5);
+      }
+      ctx.fillStyle = "rgba(255,255,255,0.6)";
+      ctx.fillRect(x, sfY, w, PIX * 2);
+      ctx.fillStyle = "#2f3944";
+      ctx.fillRect(x + Math.round(w / 2) - PIX * 3, sfY + PIX * 2, PIX * 6, PIX * 9);
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.fillRect(x + Math.round(w / 2) - PIX * 3, sfY + PIX * 2, PIX * 6, PIX * 2);
+      drawProgress(x, y + h - PIX * 36, w, b.done, b.tasks.length);
+    } else {
+      ctx.fillStyle = "rgba(255,255,255,0.6)";
+      ctx.fillRect(x, y, w, PIX * 2);
+      ctx.fillStyle = "#2f3944";
+      ctx.fillRect(x + Math.round(w / 2) - PIX * 3, y + PIX * 4, PIX * 6, PIX * 9);
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.fillRect(x + Math.round(w / 2) - PIX * 3, y + PIX * 4, PIX * 6, PIX * 2);
+      drawProgress(x, y + PIX * 40, w, b.done, b.tasks.length);
     }
-
-    // storefront and awning
-    var sfY = y + h - PIX * 13;
-    for (var xx = x, k = 0; xx < x + w; xx += PIX * 6, k++) {
-      ctx.fillStyle = k % 2 ? b.color : "#f8fafc";
-      ctx.fillRect(xx, sfY - PIX * 5, Math.min(PIX * 6, x + w - xx), PIX * 5);
-    }
-    ctx.fillStyle = "rgba(255,255,255,0.6)";
-    ctx.fillRect(x, sfY, w, PIX * 2);
-    ctx.fillStyle = "#2f3944";
-    ctx.fillRect(x + Math.round(w / 2) - PIX * 3, sfY + PIX * 2, PIX * 6, PIX * 9);
-    ctx.fillStyle = "rgba(255,255,255,0.22)";
-    ctx.fillRect(x + Math.round(w / 2) - PIX * 3, sfY + PIX * 2, PIX * 6, PIX * 2);
 
     if (b.done >= b.tasks.length) {
       ctx.fillStyle = "#047857";
-      ctx.fillRect(x + w - PIX * 26, y + PIX * 5, PIX * 22, PIX * 10);
+      ctx.fillRect(x + w - PIX * 28, y + PIX * 6, PIX * 24, PIX * 11);
       ctx.fillStyle = "#ffffff";
       ctx.font = "700 9px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("SHIPPED", x + w - PIX * 15, y + PIX * 10);
+      ctx.fillText("SHIPPED", x + w - PIX * 16, y + PIX * 11);
       ctx.textBaseline = "alphabetic";
     }
 
-    // labels
     ctx.textAlign = "center";
-    ctx.fillStyle = C.ink;
-    ctx.font = "700 " + (w < 120 ? 10 : 13) + "px system-ui, sans-serif";
-    ctx.fillText(b.name, x + w / 2, y - PIX * 7);
-    ctx.fillStyle = "#4b5563";
-    ctx.font = "700 " + (w < 120 ? 8 : 9) + "px system-ui, sans-serif";
-    ctx.fillText(b.district.toUpperCase(), x + w / 2, y - PIX * 2);
+    if (topRow) {
+      ctx.fillStyle = C.ink;
+      ctx.font = "700 " + (w < 140 ? 10 : 12) + "px system-ui, sans-serif";
+      ctx.fillText(b.name, x + w / 2, y - PIX * 10);
+      ctx.fillStyle = "#4b5563";
+      ctx.font = "700 " + (w < 140 ? 8 : 9) + "px system-ui, sans-serif";
+      ctx.fillText(b.district.toUpperCase(), x + w / 2, y - PIX * 2);
+    } else {
+      ctx.fillStyle = C.ink;
+      ctx.font = "700 " + (w < 140 ? 10 : 12) + "px system-ui, sans-serif";
+      ctx.fillText(b.name, x + w / 2, y + h + PIX * 10);
+      ctx.fillStyle = "#4b5563";
+      ctx.font = "700 " + (w < 140 ? 8 : 9) + "px system-ui, sans-serif";
+      ctx.fillText(b.district.toUpperCase(), x + w / 2, y + h + PIX * 20);
+    }
 
     if (selected && selected.kind === "building" && selected.id === b.id) {
       ctx.strokeStyle = "#0f766e";
@@ -546,19 +606,19 @@
   function drawAgent(a) {
     var ps = a.ps;
     var ax = snap(a.x), ay = snap(a.y);
+    var sprite = spriteFor(a.state === "work", a.frame);
 
     ctx.fillStyle = "rgba(20,30,40,0.20)";
-    ctx.fillRect(ax - ps * 3, ay + ps * 3, ps * 6, ps);
+    ctx.fillRect(ax - ps * 4, ay + ps * 4, ps * 8, ps);
 
-    var bob = 0;
-    if (a.state === "walk" && Math.floor(elapsed * 10) % 2 === 0) bob = -ps;
-    drawPixelSprite(SPRITE, ax - (SPRITE[0].length * ps) / 2, ay - SPRITE.length * ps + bob, ps, a.color);
+    var bob = (a.state === "walk" && a.frame % 2 === 0) ? -ps : 0;
+    drawPixelSprite(sprite, ax - (sprite[0].length * ps) / 2, ay - sprite.length * ps + bob, ps, a.color);
 
     if (a.state === "work") {
       var p = Math.min(1, a.workTimer / 2.1);
-      var bw = ps * 8;
+      var bw = ps * 10;
       var bx = snap(a.x) - bw / 2;
-      var by = snap(a.y) - SPRITE.length * ps - ps * 4;
+      var by = snap(a.y) - sprite.length * ps - ps * 5;
       ctx.fillStyle = "rgba(20,30,40,0.25)";
       ctx.fillRect(bx, by, bw, ps);
       ctx.fillStyle = a.color;
@@ -568,7 +628,7 @@
     if (selected && selected.kind === "agent" && selected.id === a.id) {
       ctx.strokeStyle = C.ink;
       ctx.lineWidth = 1;
-      ctx.strokeRect(ax - ps * 4 + 0.5, ay - SPRITE.length * ps - ps * 4 + 0.5, ps * 9 - 1, SPRITE.length * ps + ps * 4 - 1);
+      ctx.strokeRect(ax - ps * 6 + 0.5, ay - sprite.length * ps - ps * 5 + 0.5, ps * 12 - 1, sprite.length * ps + ps * 5 - 1);
     }
   }
 
@@ -578,7 +638,7 @@
         var a = agents[i], b = agents[j];
         if (a.state === "plaza" && b.state === "plaza") {
           var d = Math.hypot(a.x - b.x, a.y - b.y);
-          if (d < 170 && d > 0) {
+          if (d < 180 && d > 0) {
             ctx.strokeStyle = "rgba(31,41,55,0.45)";
             ctx.lineWidth = 1;
             ctx.setLineDash([PIX * 3, PIX * 2]);
@@ -590,7 +650,7 @@
             ctx.fillStyle = "rgba(31,41,55,0.7)";
             ctx.font = "600 10px system-ui, sans-serif";
             ctx.textAlign = "center";
-            ctx.fillText("handoff", (snap(a.x) + snap(b.x)) / 2, (snap(a.y) + snap(b.y)) / 2 - PIX * 3);
+            ctx.fillText("handoff", (snap(a.x) + snap(b.x)) / 2, (snap(a.y) + snap(b.y)) / 2 - PIX * 4);
           }
         }
       }
@@ -600,27 +660,18 @@
   function draw(now) {
     ctx.clearRect(0, 0, W, H);
     drawSky();
+    drawGround();
+    drawDistantBlocks();
+    drawRoad();
 
-    var roadTop = Math.max(H * 0.46, 300);
-    var roadH = Math.max(28, H * 0.09);
-    var horizon = roadTop - PIX * 4;
-
-    drawSkyline(horizon);
-    drawGround(roadTop, roadH);
-    drawRoad(roadTop, roadH);
-
-    // trees and street furniture on the grass strip
-    var g0 = roadTop + roadH;
-    for (var t = 0; t < 6; t++) {
-      var tx = snap(60 + t * ((W - 120) / 5));
-      drawTree(tx, g0 + PIX * 12 + (t % 2) * PIX * 10, 1);
-    }
-    drawCar(snap(W * 0.16), g0 + PIX * 4, "#2f6f8f");
-    drawCar(snap(W * 0.84), g0 + PIX * 30, "#b45309");
-    drawLamp(snap(W * 0.06), g0 + PIX * 20);
-    drawLamp(snap(W * 0.94), g0 + PIX * 60);
+    drawTree(snap(W * 0.06), roadTop - PIX * 16);
+    drawTree(snap(W * 0.94), roadTop - PIX * 16);
+    drawTree(snap(W * 0.12), roadTop + roadH + PIX * 8);
+    drawTree(snap(W * 0.88), roadTop + roadH + PIX * 8);
 
     for (var b = 0; b < buildings.length; b++) drawBuilding(buildings[b]);
+
+    for (var i = 0; i < cars.length; i++) drawCar(cars[i]);
 
     for (var p = 0; p < particles.length; p++) {
       var pt = particles[p];
@@ -634,17 +685,17 @@
     for (var a = 0; a < agents.length; a++) drawAgent(agents[a]);
 
     if (allShipped) {
-      ctx.fillStyle = "rgba(255,255,255,0.92)";
-      var bw = Math.min(W - 40, 420);
-      ctx.fillRect(Math.round(W / 2 - bw / 2), plaza.y - PIX * 18, bw, PIX * 14);
+      var bw = Math.min(W - 40, 430);
+      ctx.fillStyle = "rgba(255,255,255,0.93)";
+      ctx.fillRect(Math.round(W / 2 - bw / 2), plaza.y - PIX * 22, bw, PIX * 16);
       ctx.strokeStyle = "#047857";
       ctx.lineWidth = 1;
-      ctx.strokeRect(Math.round(W / 2 - bw / 2) + 0.5, plaza.y - PIX * 18 + 0.5, bw - 1, PIX * 14 - 1);
+      ctx.strokeRect(Math.round(W / 2 - bw / 2) + 0.5, plaza.y - PIX * 22 + 0.5, bw - 1, PIX * 16 - 1);
       ctx.fillStyle = "#065f46";
       ctx.font = "700 13px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("City shipped — everything is live", W / 2, plaza.y - PIX * 11);
+      ctx.fillText("City shipped — everything is live", W / 2, plaza.y - PIX * 14);
       ctx.textBaseline = "alphabetic";
     }
   }
@@ -831,6 +882,14 @@
       p.vy += 260 * dt;
     }
     if (particles.length > 300) particles.splice(0, particles.length - 300);
+
+    for (var c = 0; c < cars.length; c++) {
+      var car = cars[c];
+      car.x += car.dir * car.speed * dt;
+      if (car.dir > 0 && car.x > W + 60) car.x = -80;
+      if (car.dir < 0 && car.x < -80) car.x = W + 60;
+    }
+
     updateAgents(dt);
   }
 
@@ -858,7 +917,7 @@
     }
     for (var j = 0; j < agents.length; j++) {
       var a = agents[j];
-      if (Math.hypot(pos.x - a.x, pos.y - a.y) < 20) {
+      if (Math.hypot(pos.x - a.x, pos.y - a.y) < 24) {
         return { kind: "agent", id: a.id };
       }
     }
@@ -916,6 +975,13 @@
 
   resize();
   requestAnimationFrame(function (t) { loop.last = t; loop(t); });
+
+  window.__city = {
+    buildings: buildings,
+    agents: agents,
+    cars: cars,
+    get counts() { return { buildings: buildings.length, tasks: totalTasks() }; }
+  };
 })();
 </script>
 </body>
