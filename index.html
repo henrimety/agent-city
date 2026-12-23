@@ -21,7 +21,7 @@
     font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   header {
-    max-width: 1180px;
+    max-width: 1280px;
     margin: 0 auto;
     padding: 22px 20px 14px;
     display: flex;
@@ -47,25 +47,29 @@
   button:hover { border-color: #9aa6b2; }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   main {
-    max-width: 1180px;
+    max-width: 1280px;
     margin: 0 auto;
     padding: 0 20px 28px;
     display: grid;
-    grid-template-columns: 1fr 340px;
+    grid-template-columns: 1fr;
     gap: 16px;
-    align-items: start;
   }
   .cityWrap {
     position: relative;
     width: 100%;
-    height: clamp(420px, 66vh, 700px);
+    height: clamp(520px, 72vh, 820px);
     border: 1px solid var(--line);
     border-radius: 14px;
     overflow: hidden;
     background: #eef5f8;
   }
   canvas { display: block; width: 100%; height: 100%; }
-  aside { display: grid; gap: 16px; }
+  .panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
   section {
     background: var(--card);
     border: 1px solid var(--line);
@@ -115,14 +119,14 @@
   }
   .muted { color: var(--muted); }
   footer {
-    max-width: 1180px;
+    max-width: 1280px;
     margin: 0 auto;
     padding: 0 20px 30px;
     color: var(--muted);
     font-size: 13px;
   }
-  @media (max-width: 900px) {
-    main { grid-template-columns: 1fr; }
+  @media (max-width: 760px) {
+    .panels { grid-template-columns: 1fr; }
     .stats { margin-left: 0; width: 100%; }
   }
 </style>
@@ -145,7 +149,7 @@
 
 <main>
   <div class="cityWrap" id="cityWrap"><canvas id="city"></canvas></div>
-  <aside>
+  <div class="panels">
     <section>
       <h2>Agents</h2>
       <div id="agentList"></div>
@@ -154,7 +158,7 @@
       <h2>Building</h2>
       <div id="buildingDetail"><p class="muted">Click a building in the city.</p></div>
     </section>
-  </aside>
+  </div>
 </main>
 
 <footer>
@@ -220,7 +224,7 @@
     { id: "tess", name: "Tess", role: "Reviewer", color: "#b45309" }
   ];
 
-  var PIX = 3;
+  var PIX = 2;
   var C = {
     skyTop: "#cfe3ee", skyMid: "#e6eff3", skyLow: "#f3f0e2",
     grass: "#cfe0b4", grassDark: "#bfd3a1",
@@ -228,27 +232,23 @@
     ink: "#1f2937"
   };
 
-  var LEGS_A = ["..pp....pp..", "..pp....pp..", "..pp....pp.."];
-  var LEGS_B = ["...pp..pp...", "...pp..pp...", "...pp..pp..."];
+  var LEGS_A = ["..pp......pp....", "..pp......pp....", "..pp......pp...."];
+  var LEGS_B = ["...pp....pp.....", "...pp....pp.....", "...pp....pp....."];
   var SHIRT_ROWS = [
-    ".....hh.....",
-    "....hhhh....",
-    "....ssss....",
-    "....ssss....",
-    "....ssss....",
-    "..ssccccss..",
-    "..cccccccc..",
-    "..cccccccc..",
-    "...cccccc..."
+    "......hhhh......",
+    "....ssssssss....",
+    "....ssssssss....",
+    "....ssssssss....",
+    "..ssssssssssss..",
+    "..cccccccccccc..",
+    "..cccccccccccc..",
+    "..cccccccccccc..",
+    "..cccccccccc...."
   ];
 
   function spriteFor(working, frame) {
     var rows = SHIRT_ROWS.slice();
-    if (working) {
-      rows[5] = "..ssccccss..";
-    } else {
-      rows[5] = "..cccccccc..";
-    }
+    rows[5] = working ? "..sccccccccs...." : "..cccccccccccc..";
     return rows.concat(frame ? LEGS_B : LEGS_A);
   }
 
@@ -302,48 +302,38 @@
   }
 
   function layout() {
-    var margin = Math.max(12, W * 0.035);
-    var gap = Math.max(10, Math.min(20, W * 0.025));
-    var avail = W - margin * 2 - gap * 2;
-    var bw = avail / 3;
+    var margin = Math.max(16, W * 0.03);
+    var gap = Math.max(14, Math.min(28, W * 0.02));
+    var avail = W - margin * 2 - gap * (PROJECTS.length - 1);
+    var bw = avail / PROJECTS.length;
 
-    var topY = Math.max(36, H * 0.07);
-    var topH = Math.min(H * 0.34, 220);
-    roadTop = topY + topH + Math.max(24, H * 0.07);
-    roadH = Math.max(30, H * 0.10);
-    var botY = roadTop + roadH + Math.max(20, H * 0.06);
-    var botH = Math.min(topH, H - botY - Math.max(46, H * 0.10));
-    botH = Math.max(80, botH);
-
-    var heights = [1, 0.9, 1.05, 0.95, 1, 0.9];
+    var topY = Math.max(80, H * 0.16);
+    var bh = Math.min(H * 0.42, 360);
+    roadTop = topY + bh + Math.max(40, H * 0.08);
+    roadH = Math.max(44, H * 0.11);
+    plaza.y = roadTop + roadH + Math.max(70, H * 0.14);
+    plaza.x = Math.round(W / 2);
 
     buildings = PROJECTS.map(function (p, i) {
-      var row = i < 3 ? 0 : 1;
-      var col = i % 3;
-      var x = margin + col * (bw + gap);
-      var y = row === 0 ? topY : botY;
-      var h = Math.max(80, Math.round((row === 0 ? topH : botH) * heights[i]));
+      var x = margin + i * (bw + gap);
       return {
         id: p.id, name: p.name, district: p.district, color: p.color, tint: p.tint,
         desc: p.desc, tech: p.tech, tasks: p.tasks, done: done[p.id],
-        row: row, x: x, y: y, w: bw, h: h,
-        doorX: x + bw / 2,
-        doorY: row === 0 ? y + h + PIX * 5 : y - PIX * 5
+        x: x, y: topY, w: bw, h: bh,
+        doorX: x + bw / 2, doorY: topY + bh + PIX * 6
       };
     });
 
-    plaza.x = Math.round(W / 2);
-    plaza.y = roadTop + Math.round(roadH / 2);
-
     if (cars.length === 0) {
       cars = [
-        { x: -80, y: roadTop + PIX * 3, dir: 1, speed: 46, color: "#2f6f8f" },
-        { x: W * 0.4, y: roadTop + roadH - PIX * 7, dir: -1, speed: 38, color: "#b45309" },
-        { x: W * 0.75, y: roadTop + PIX * 3, dir: 1, speed: 54, color: "#4b5563" }
+        { x: -90, y: roadTop + PIX * 4, dir: 1, speed: 52, color: "#2f6f8f" },
+        { x: W * 0.45, y: roadTop + roadH - PIX * 9, dir: -1, speed: 44, color: "#b45309" },
+        { x: W * 0.8, y: roadTop + PIX * 4, dir: 1, speed: 64, color: "#4b5563" },
+        { x: W * 0.2, y: roadTop + roadH - PIX * 9, dir: -1, speed: 48, color: "#0f766e" }
       ];
     } else {
       cars.forEach(function (car, i) {
-        car.y = i % 2 === 0 ? roadTop + PIX * 3 : roadTop + roadH - PIX * 7;
+        car.y = i % 2 === 0 ? roadTop + PIX * 4 : roadTop + roadH - PIX * 9;
       });
     }
   }
@@ -351,8 +341,8 @@
   function resize() {
     var rect = wrap.getBoundingClientRect();
     DPR = Math.min(2, window.devicePixelRatio || 1);
-    W = Math.max(340, rect.width);
-    H = Math.max(320, rect.height);
+    W = Math.max(360, rect.width);
+    H = Math.max(420, rect.height);
     canvas.width = Math.round(W * DPR);
     canvas.height = Math.round(H * DPR);
     canvas.style.width = W + "px";
@@ -360,7 +350,7 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.imageSmoothingEnabled = false;
     layout();
-    var ps = W < 620 ? 3 : 4;
+    var ps = W < 640 ? 2 : 3;
     agents.forEach(function (a) { a.ps = ps; });
   }
 
@@ -377,45 +367,45 @@
   }
 
   function drawCloud(x, y, s) {
-    ctx.fillStyle = "rgba(255,255,255,0.92)";
-    var o = PIX * 4 * s;
-    ctx.fillRect(x, y + o * 0.45, o * 2, o * 0.8);
-    ctx.fillRect(x + o * 0.6, y, o * 1.5, o * 1.1);
-    ctx.fillRect(x - o * 0.6, y + o * 0.3, o * 1.2, o * 0.9);
+    ctx.fillStyle = "rgba(255,255,255,0.94)";
+    var o = PIX * 5 * s;
+    ctx.fillRect(x, y + o * 0.45, o * 2.2, o * 0.8);
+    ctx.fillRect(x + o * 0.7, y, o * 1.8, o * 1.1);
+    ctx.fillRect(x - o * 0.7, y + o * 0.3, o * 1.4, o * 0.9);
   }
 
   function drawSky() {
-    var bands = 12;
+    var bands = 14;
     for (var i = 0; i < bands; i++) {
       var t = i / (bands - 1);
       ctx.fillStyle = t < 0.45 ? C.skyTop : (t < 0.8 ? C.skyMid : C.skyLow);
       ctx.fillRect(0, snap(H * i / bands), W, snap(H / bands) + PIX);
     }
-    var sx = snap(W * 0.86), sy = snap(H * 0.10), s = PIX * 3;
+    var sx = snap(W * 0.9), sy = snap(H * 0.08), s = PIX * 4;
     ctx.fillStyle = "#f6d97a";
     ctx.fillRect(sx, sy, s * 3, s * 3);
-    ctx.fillStyle = "rgba(246,217,122,0.4)";
+    ctx.fillStyle = "rgba(246,217,122,0.35)";
     ctx.fillRect(sx - s, sy + s, s * 5, s);
     ctx.fillRect(sx - s, sy - s, s * 5, s);
 
-    var drift = (elapsed * 2) % (W + 240);
-    drawCloud(-80 + drift, H * 0.11, 1.5);
-    drawCloud(W * 0.42 + Math.sin(elapsed * 0.2) * 6, H * 0.06, 1.0);
+    var drift = (elapsed * 2) % (W + 300);
+    drawCloud(-100 + drift, H * 0.10, 1.8);
+    drawCloud(W * 0.42 + Math.sin(elapsed * 0.2) * 6, H * 0.05, 1.2);
   }
 
   function drawDistantBlocks() {
-    var base = roadTop - PIX * 4;
-    var x = -PIX * 8;
+    var base = roadTop - PIX * 6;
+    var x = -PIX * 10;
     var i = 0;
-    while (x < W + PIX * 8) {
-      var h = PIX * (14 + Math.floor(h2(i * 1.7) * 34));
-      ctx.fillStyle = "rgba(150,170,180," + (0.45 + 0.25 * h2(i * 3.3)).toFixed(2) + ")";
-      ctx.fillRect(Math.round(x), base - h, PIX * 8, h);
-      if (h2(i * 5.1) > 0.7) {
-        ctx.fillStyle = "rgba(120,145,160,0.55)";
-        ctx.fillRect(Math.round(x) + PIX * 2, base - h + PIX * 5, PIX * 3, PIX * 2);
+    while (x < W + PIX * 10) {
+      var h = PIX * (20 + Math.floor(h2(i * 1.7) * 40));
+      ctx.fillStyle = "rgba(150,170,180," + (0.35 + 0.25 * h2(i * 3.3)).toFixed(2) + ")";
+      ctx.fillRect(Math.round(x), base - h, PIX * 10, h);
+      if (h2(i * 5.1) > 0.65) {
+        ctx.fillStyle = "rgba(120,145,160,0.5)";
+        ctx.fillRect(Math.round(x) + PIX * 3, base - h + PIX * 6, PIX * 4, PIX * 3);
       }
-      x += PIX * (11 + Math.floor(h2(i * 7.7) * 12));
+      x += PIX * (16 + Math.floor(h2(i * 7.7) * 14));
       i++;
     }
   }
@@ -424,19 +414,19 @@
     ctx.fillStyle = C.grass;
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = C.grassDark;
-    for (var y = PIX * 10; y < H; y += PIX * 18) {
+    for (var y = PIX * 12; y < H; y += PIX * 22) {
       ctx.fillRect(0, y, W, PIX * 2);
     }
-    for (var i = 0; i < 60; i++) {
-      var gx = ((i * 137) % Math.floor(W)) + 6;
-      var gy = ((i * 53) % Math.floor(H)) + 6;
-      ctx.fillStyle = i % 3 ? "rgba(90,120,70,0.22)" : "rgba(255,255,255,0.22)";
+    for (var i = 0; i < 90; i++) {
+      var gx = ((i * 137) % Math.floor(W)) + 8;
+      var gy = ((i * 53) % Math.floor(H)) + 8;
+      ctx.fillStyle = i % 3 ? "rgba(90,120,70,0.2)" : "rgba(255,255,255,0.22)";
       ctx.fillRect(gx, gy, PIX, PIX);
     }
   }
 
   function drawRoad() {
-    var side = PIX * 5;
+    var side = PIX * 6;
     ctx.fillStyle = C.side;
     ctx.fillRect(0, roadTop - side, W, side);
     ctx.fillRect(0, roadTop + roadH, W, side);
@@ -449,156 +439,189 @@
 
     var cy = roadTop + Math.round(roadH / 2);
     ctx.fillStyle = C.roadMark;
-    for (var x = 0; x < W; x += PIX * 14) {
-      ctx.fillRect(x, cy - PIX / 2, PIX * 7, PIX);
+    for (var x = 0; x < W; x += PIX * 16) {
+      ctx.fillRect(x, cy - PIX / 2, PIX * 8, PIX);
     }
-    // crosswalk
-    for (var c = 0; c < 5; c++) {
-      ctx.fillStyle = "rgba(232,230,223,0.8)";
-      ctx.fillRect(PIX * 4, roadTop + PIX * 2, PIX * 2, roadH - PIX * 4);
+    for (var c = 0; c < 6; c++) {
+      ctx.fillStyle = "rgba(232,230,223,0.85)";
+      ctx.fillRect(PIX * 6, roadTop + PIX * 2, PIX * 2, roadH - PIX * 4);
     }
   }
 
-  function drawTree(x, y) {
+  function drawPlaza() {
+    var w = Math.min(340, W * 0.34);
+    var h = 92;
+    var x = Math.round(plaza.x - w / 2);
+    var y = Math.round(plaza.y - h / 2);
+    ctx.fillStyle = "#d9d7cc";
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = "#cbc7ba";
+    ctx.fillRect(x, y + h - PIX * 4, w, PIX * 4);
+    ctx.strokeStyle = "rgba(60,60,60,0.35)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.fillStyle = "rgba(90,90,90,0.5)";
+    ctx.font = "700 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("PLAZA", x + w / 2, y + h / 2 + 4);
+    ctx.textAlign = "left";
+  }
+
+  function drawTree(x, y, s) {
     ctx.fillStyle = "#6b4a32";
-    ctx.fillRect(x + PIX, y + PIX * 4, PIX, PIX * 6);
+    ctx.fillRect(x + PIX, y + PIX * 5, PIX, PIX * 8);
     ctx.fillStyle = "#4f8a4b";
-    ctx.fillRect(x, y, PIX * 4, PIX * 4);
+    ctx.fillRect(x, y, PIX * 5 * s, PIX * 5 * s);
     ctx.fillStyle = "#5f9d58";
-    ctx.fillRect(x + PIX, y, PIX * 3, PIX * 2);
-    ctx.fillRect(x + PIX, y + PIX * 2, PIX * 2, PIX * 2);
-    ctx.fillStyle = "rgba(255,255,255,0.3)";
+    ctx.fillRect(x + PIX, y, PIX * 3 * s, PIX * 3 * s);
+    ctx.fillRect(x + PIX, y + PIX * 2 * s, PIX * 2 * s, PIX * 2 * s);
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
     ctx.fillRect(x + PIX, y, PIX, PIX);
   }
 
   function drawCar(car) {
-    var ps = 2;
+    var ps = 3;
     var x = snap(car.x), y = snap(car.y);
-    ctx.fillStyle = "rgba(20,30,40,0.2)";
-    ctx.fillRect(x + ps, y + ps * 2, ps * 11, ps * 6);
+    ctx.fillStyle = "rgba(20,30,40,0.22)";
+    ctx.fillRect(x + ps, y + ps * 3, ps * 13, ps * 7);
     ctx.fillStyle = car.color;
-    ctx.fillRect(x, y, ps * 10, ps * 5);
-    ctx.fillRect(x + ps * 3, y - ps * 2, ps * 4, ps * 3);
-    ctx.fillStyle = "rgba(255,255,255,0.8)";
-    ctx.fillRect(x + ps * 4, y - ps * 2, ps * 2, ps * 2);
+    ctx.fillRect(x, y, ps * 11, ps * 6);
+    ctx.fillRect(x + ps * 4, y - ps * 3, ps * 5, ps * 4);
+    ctx.fillStyle = "rgba(220,240,255,0.85)";
+    ctx.fillRect(x + ps * 5, y - ps * 3, ps * 3, ps * 2);
     ctx.fillStyle = "#2b323a";
-    ctx.fillRect(x + ps, y + ps * 5, ps * 2, ps * 2);
-    ctx.fillRect(x + ps * 7, y + ps * 5, ps * 2, ps * 2);
+    ctx.fillRect(x + ps, y + ps * 6, ps * 3, ps * 3);
+    ctx.fillRect(x + ps * 8, y + ps * 6, ps * 3, ps * 3);
     ctx.fillStyle = "#f6d97a";
-    ctx.fillRect(car.dir > 0 ? x + ps * 9 : x, y + ps, ps, ps);
+    ctx.fillRect(car.dir > 0 ? x + ps * 10 : x, y + ps, ps, ps * 2);
   }
 
   function drawProgress(x, y, w, done, total) {
-    var segs = 10;
-    var segW = (w - PIX * 6) / segs;
+    var segs = 12;
+    var segW = (w - PIX * 8) / segs;
     var filled = Math.round((done / total) * segs);
     for (var s = 0; s < segs; s++) {
-      ctx.fillStyle = s < filled ? "#0f766e" : "rgba(15,23,42,0.14)";
-      ctx.fillRect(x + PIX * 3 + s * segW, y, segW - PIX, PIX * 4);
+      ctx.fillStyle = s < filled ? "#0f766e" : "rgba(15,23,42,0.16)";
+      ctx.fillRect(x + PIX * 4 + s * segW, y, segW - PIX, PIX * 5);
     }
+  }
+
+  function label(text, cx, y, size, color) {
+    ctx.font = "700 " + size + "px system-ui, sans-serif";
+    var w = ctx.measureText(text).width + PIX * 8;
+    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    ctx.fillRect(cx - w / 2, y - size * 0.9, w, size * 1.6);
+    ctx.fillStyle = color || C.ink;
+    ctx.textAlign = "center";
+    ctx.fillText(text, cx, y + size * 0.45);
+    ctx.textAlign = "left";
   }
 
   function drawBuilding(b) {
     var x = snap(b.x), y = snap(b.y), w = snap(b.w), h = snap(b.h);
-    var topRow = b.row === 0;
 
-    ctx.fillStyle = "rgba(20,30,40,0.18)";
-    ctx.fillRect(x + PIX * 2, y + (topRow ? PIX * 4 : -PIX * 2), w, h);
+    ctx.fillStyle = "rgba(20,30,40,0.22)";
+    ctx.fillRect(x + PIX * 3, y + PIX * 6, w, h);
 
     ctx.fillStyle = b.tint;
     ctx.fillRect(x, y, w, h);
 
+    ctx.fillStyle = "rgba(15,23,42,0.10)";
+    ctx.fillRect(x + w - PIX * 6, y, PIX * 6, h);
+
     ctx.fillStyle = "rgba(15,23,42,0.07)";
-    ctx.fillRect(x, y + Math.round(h * 0.55), w, Math.round(h * 0.45));
+    ctx.fillRect(x, y + Math.round(h * 0.5), w, Math.round(h * 0.5));
 
     ctx.fillStyle = b.color;
-    ctx.fillRect(x, y, w, PIX * 4);
-    ctx.fillStyle = "rgba(255,255,255,0.28)";
-    ctx.fillRect(x, y + PIX * 4, w, PIX);
+    ctx.fillRect(x, y, w, PIX * 6);
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.fillRect(x, y + PIX * 6, w, PIX * 2);
 
-    if (b.id.length % 2 === 0) {
-      ctx.fillStyle = "rgba(47,62,78,0.5)";
-      ctx.fillRect(x + w - PIX * 8, y + PIX * 6, PIX * 4, PIX * 3);
+    if (b.id.length % 3 === 0) {
+      ctx.fillStyle = "#8a8f98";
+      ctx.fillRect(x + w - PIX * 12, y + PIX * 10, PIX * 8, PIX * 10);
+      ctx.fillStyle = "#6b7280";
+      ctx.fillRect(x + w - PIX * 10, y + PIX * 8, PIX * 4, PIX * 4);
+    } else if (b.id.length % 3 === 1) {
+      ctx.fillStyle = "rgba(47,62,78,0.55)";
+      ctx.fillRect(x + PIX * 6, y + PIX * 10, PIX * 5, PIX * 4);
+      ctx.fillRect(x + PIX * 14, y + PIX * 14, PIX * 4, PIX * 3);
+    } else {
+      ctx.strokeStyle = "rgba(47,62,78,0.5)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + PIX * 8, y + PIX * 10);
+      ctx.lineTo(x + PIX * 8, y - PIX * 10);
+      ctx.stroke();
+      ctx.lineWidth = 1;
     }
 
-    ctx.strokeStyle = "rgba(15,23,42,0.25)";
+    ctx.strokeStyle = "rgba(15,23,42,0.3)";
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
 
-    var padX = PIX * 6;
-    var top = topRow ? y + PIX * 7 : y + PIX * 30;
+    var padX = PIX * 8;
+    var top = y + PIX * 18;
     var availW = w - padX * 2;
-    var cols = Math.max(2, Math.floor(availW / (PIX * 10)));
-    var winW = PIX * 3, winH = PIX * 4, gapX = PIX * 2, gapY = PIX * 3;
-    var rows = Math.max(1, Math.floor((h - (top - y) - PIX * 40) / (winH + gapY)));
+    var cols = Math.max(3, Math.floor(availW / (PIX * 18)));
+    var gapX = PIX * 4;
+    var winW = (availW - (cols - 1) * gapX) / cols;
+    var winH = PIX * 8;
+    var gapY = PIX * 6;
+    var rows = Math.max(2, Math.floor((h - (top - y) - PIX * 60) / (winH + gapY)));
     var progress = b.done / b.tasks.length;
-    var litBias = 0.12 + progress * 0.55 + (b.id.length % 3) * 0.05;
+    var litBias = 0.15 + progress * 0.5 + (b.id.length % 3) * 0.04;
 
     for (var r = 0; r < rows; r++) {
       for (var c = 0; c < cols; c++) {
         var idx = r * cols + c;
         var lit = h2(idx * 3.1 + b.id.length * 7.7) < litBias;
-        ctx.fillStyle = lit ? "#efc46a" : "rgba(47,62,78,0.18)";
-        ctx.fillRect(x + padX + c * (winW + gapX), top + r * (winH + gapY), winW, winH);
+        var wx = x + padX + c * (winW + gapX);
+        var wy = top + r * (winH + gapY);
+        ctx.fillStyle = lit ? "#f2c879" : "rgba(47,62,78,0.22)";
+        ctx.fillRect(wx, wy, winW, winH);
+        ctx.strokeStyle = "rgba(255,255,255,0.55)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(wx + 0.5, wy + 0.5, winW - 1, winH - 1);
+        ctx.fillStyle = "rgba(47,62,78,0.35)";
+        ctx.fillRect(wx + winW / 2 - PIX / 2, wy, PIX, winH);
+        ctx.fillRect(wx, wy + winH / 2 - PIX / 2, winW, PIX);
+        ctx.lineWidth = 1;
       }
     }
 
-    if (topRow) {
-      var sfY = y + h - PIX * 13;
-      for (var xx = x, k = 0; xx < x + w; xx += PIX * 6, k++) {
-        ctx.fillStyle = k % 2 ? b.color : "#f8fafc";
-        ctx.fillRect(xx, sfY - PIX * 5, Math.min(PIX * 6, x + w - xx), PIX * 5);
-      }
-      ctx.fillStyle = "rgba(255,255,255,0.6)";
-      ctx.fillRect(x, sfY, w, PIX * 2);
-      ctx.fillStyle = "#2f3944";
-      ctx.fillRect(x + Math.round(w / 2) - PIX * 3, sfY + PIX * 2, PIX * 6, PIX * 9);
-      ctx.fillStyle = "rgba(255,255,255,0.22)";
-      ctx.fillRect(x + Math.round(w / 2) - PIX * 3, sfY + PIX * 2, PIX * 6, PIX * 2);
-      drawProgress(x, y + h - PIX * 36, w, b.done, b.tasks.length);
-    } else {
-      ctx.fillStyle = "rgba(255,255,255,0.6)";
-      ctx.fillRect(x, y, w, PIX * 2);
-      ctx.fillStyle = "#2f3944";
-      ctx.fillRect(x + Math.round(w / 2) - PIX * 3, y + PIX * 4, PIX * 6, PIX * 9);
-      ctx.fillStyle = "rgba(255,255,255,0.22)";
-      ctx.fillRect(x + Math.round(w / 2) - PIX * 3, y + PIX * 4, PIX * 6, PIX * 2);
-      drawProgress(x, y + PIX * 40, w, b.done, b.tasks.length);
+    var sfY = y + h - PIX * 16;
+    for (var xx = x, k = 0; xx < x + w; xx += PIX * 8, k++) {
+      ctx.fillStyle = k % 2 ? b.color : "#f8fafc";
+      ctx.fillRect(xx, sfY - PIX * 6, Math.min(PIX * 8, x + w - xx), PIX * 6);
     }
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.fillRect(x, sfY, w, PIX * 3);
+    ctx.fillStyle = "#2f3944";
+    ctx.fillRect(x + Math.round(w / 2) - PIX * 4, sfY + PIX * 3, PIX * 8, PIX * 12);
+    ctx.fillStyle = "rgba(255,255,255,0.28)";
+    ctx.fillRect(x + Math.round(w / 2) - PIX * 4, sfY + PIX * 3, PIX * 8, PIX * 3);
+    drawProgress(x, y + h - PIX * 44, w, b.done, b.tasks.length);
 
     if (b.done >= b.tasks.length) {
       ctx.fillStyle = "#047857";
-      ctx.fillRect(x + w - PIX * 28, y + PIX * 6, PIX * 24, PIX * 11);
+      ctx.fillRect(x + w - PIX * 34, y + PIX * 8, PIX * 28, PIX * 13);
       ctx.fillStyle = "#ffffff";
-      ctx.font = "700 9px system-ui, sans-serif";
+      ctx.font = "700 10px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("SHIPPED", x + w - PIX * 16, y + PIX * 11);
+      ctx.fillText("SHIPPED", x + w - PIX * 20, y + PIX * 14);
       ctx.textBaseline = "alphabetic";
     }
 
-    ctx.textAlign = "center";
-    if (topRow) {
-      ctx.fillStyle = C.ink;
-      ctx.font = "700 " + (w < 140 ? 10 : 12) + "px system-ui, sans-serif";
-      ctx.fillText(b.name, x + w / 2, y - PIX * 10);
-      ctx.fillStyle = "#4b5563";
-      ctx.font = "700 " + (w < 140 ? 8 : 9) + "px system-ui, sans-serif";
-      ctx.fillText(b.district.toUpperCase(), x + w / 2, y - PIX * 2);
-    } else {
-      ctx.fillStyle = C.ink;
-      ctx.font = "700 " + (w < 140 ? 10 : 12) + "px system-ui, sans-serif";
-      ctx.fillText(b.name, x + w / 2, y + h + PIX * 10);
-      ctx.fillStyle = "#4b5563";
-      ctx.font = "700 " + (w < 140 ? 8 : 9) + "px system-ui, sans-serif";
-      ctx.fillText(b.district.toUpperCase(), x + w / 2, y + h + PIX * 20);
-    }
+    label(b.name, x + w / 2, y - PIX * 14, w < 200 ? 15 : 18, C.ink);
+    label(b.district, x + w / 2, y - PIX * 2, 11, "#4b5563");
 
     if (selected && selected.kind === "building" && selected.id === b.id) {
       ctx.strokeStyle = "#0f766e";
       ctx.lineWidth = 2;
-      ctx.setLineDash([PIX * 3, PIX * 2]);
-      ctx.strokeRect(x - PIX * 2 + 0.5, y - PIX * 2 + 0.5, w + PIX * 4 - 1, h + PIX * 4 - 1);
+      ctx.setLineDash([PIX * 4, PIX * 3]);
+      ctx.strokeRect(x - PIX * 3 + 0.5, y - PIX * 3 + 0.5, w + PIX * 6 - 1, h + PIX * 6 - 1);
       ctx.setLineDash([]);
     }
   }
@@ -608,18 +631,18 @@
     var ax = snap(a.x), ay = snap(a.y);
     var sprite = spriteFor(a.state === "work", a.frame);
 
-    ctx.fillStyle = "rgba(20,30,40,0.20)";
-    ctx.fillRect(ax - ps * 4, ay + ps * 4, ps * 8, ps);
+    ctx.fillStyle = "rgba(20,30,40,0.24)";
+    ctx.fillRect(ax - ps * 5, ay + ps * 5, ps * 10, ps);
 
     var bob = (a.state === "walk" && a.frame % 2 === 0) ? -ps : 0;
     drawPixelSprite(sprite, ax - (sprite[0].length * ps) / 2, ay - sprite.length * ps + bob, ps, a.color);
 
     if (a.state === "work") {
       var p = Math.min(1, a.workTimer / 2.1);
-      var bw = ps * 10;
+      var bw = ps * 14;
       var bx = snap(a.x) - bw / 2;
-      var by = snap(a.y) - sprite.length * ps - ps * 5;
-      ctx.fillStyle = "rgba(20,30,40,0.25)";
+      var by = snap(a.y) - sprite.length * ps - ps * 6;
+      ctx.fillStyle = "rgba(20,30,40,0.3)";
       ctx.fillRect(bx, by, bw, ps);
       ctx.fillStyle = a.color;
       ctx.fillRect(bx, by, Math.round(bw * p), ps);
@@ -628,7 +651,7 @@
     if (selected && selected.kind === "agent" && selected.id === a.id) {
       ctx.strokeStyle = C.ink;
       ctx.lineWidth = 1;
-      ctx.strokeRect(ax - ps * 6 + 0.5, ay - sprite.length * ps - ps * 5 + 0.5, ps * 12 - 1, sprite.length * ps + ps * 5 - 1);
+      ctx.strokeRect(ax - ps * 8 + 0.5, ay - sprite.length * ps - ps * 6 + 0.5, ps * 16 - 1, sprite.length * ps + ps * 6 - 1);
     }
   }
 
@@ -638,19 +661,20 @@
         var a = agents[i], b = agents[j];
         if (a.state === "plaza" && b.state === "plaza") {
           var d = Math.hypot(a.x - b.x, a.y - b.y);
-          if (d < 180 && d > 0) {
-            ctx.strokeStyle = "rgba(31,41,55,0.45)";
+          if (d < 220 && d > 0) {
+            ctx.strokeStyle = "rgba(31,41,55,0.5)";
             ctx.lineWidth = 1;
-            ctx.setLineDash([PIX * 3, PIX * 2]);
+            ctx.setLineDash([PIX * 4, PIX * 3]);
             ctx.beginPath();
             ctx.moveTo(snap(a.x), snap(a.y));
             ctx.lineTo(snap(b.x), snap(b.y));
             ctx.stroke();
             ctx.setLineDash([]);
-            ctx.fillStyle = "rgba(31,41,55,0.7)";
-            ctx.font = "600 10px system-ui, sans-serif";
+            ctx.fillStyle = "rgba(31,41,55,0.75)";
+            ctx.font = "600 12px system-ui, sans-serif";
             ctx.textAlign = "center";
-            ctx.fillText("handoff", (snap(a.x) + snap(b.x)) / 2, (snap(a.y) + snap(b.y)) / 2 - PIX * 4);
+            ctx.fillText("handoff", (snap(a.x) + snap(b.x)) / 2, (snap(a.y) + snap(b.y)) / 2 - PIX * 5);
+            ctx.textAlign = "left";
           }
         }
       }
@@ -663,11 +687,12 @@
     drawGround();
     drawDistantBlocks();
     drawRoad();
+    drawPlaza();
 
-    drawTree(snap(W * 0.06), roadTop - PIX * 16);
-    drawTree(snap(W * 0.94), roadTop - PIX * 16);
-    drawTree(snap(W * 0.12), roadTop + roadH + PIX * 8);
-    drawTree(snap(W * 0.88), roadTop + roadH + PIX * 8);
+    drawTree(snap(W * 0.05), roadTop - PIX * 20, 1.4);
+    drawTree(snap(W * 0.95), roadTop - PIX * 20, 1.4);
+    drawTree(snap(W * 0.16), roadTop + roadH + PIX * 14, 1.1);
+    drawTree(snap(W * 0.84), roadTop + roadH + PIX * 14, 1.1);
 
     for (var b = 0; b < buildings.length; b++) drawBuilding(buildings[b]);
 
@@ -677,7 +702,7 @@
       var pt = particles[p];
       ctx.globalAlpha = Math.max(0, pt.life / pt.max);
       ctx.fillStyle = pt.color;
-      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), PIX, PIX);
+      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), PIX * 2, PIX * 2);
     }
     ctx.globalAlpha = 1;
 
@@ -685,17 +710,17 @@
     for (var a = 0; a < agents.length; a++) drawAgent(agents[a]);
 
     if (allShipped) {
-      var bw = Math.min(W - 40, 430);
-      ctx.fillStyle = "rgba(255,255,255,0.93)";
-      ctx.fillRect(Math.round(W / 2 - bw / 2), plaza.y - PIX * 22, bw, PIX * 16);
+      var bw = Math.min(W - 80, 520);
+      ctx.fillStyle = "rgba(255,255,255,0.94)";
+      ctx.fillRect(Math.round(W / 2 - bw / 2), plaza.y - PIX * 26, bw, PIX * 20);
       ctx.strokeStyle = "#047857";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(Math.round(W / 2 - bw / 2) + 0.5, plaza.y - PIX * 22 + 0.5, bw - 1, PIX * 16 - 1);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(Math.round(W / 2 - bw / 2) + 0.5, plaza.y - PIX * 26 + 0.5, bw - 1, PIX * 20 - 1);
       ctx.fillStyle = "#065f46";
-      ctx.font = "700 13px system-ui, sans-serif";
+      ctx.font = "700 15px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("City shipped — everything is live", W / 2, plaza.y - PIX * 14);
+      ctx.fillText("City shipped — everything is live", W / 2, plaza.y - PIX * 16);
       ctx.textBaseline = "alphabetic";
     }
   }
@@ -825,7 +850,7 @@
       done[p.id] += 1;
       for (var i = 0; i < 10; i++) {
         particles.push({
-          x: agent.tx, y: agent.ty - PIX * 8,
+          x: agent.tx, y: agent.ty - PIX * 12,
           vx: (Math.random() - 0.5) * 90,
           vy: (Math.random() - 0.9) * 90,
           life: 0.7, max: 0.7,
@@ -886,8 +911,8 @@
     for (var c = 0; c < cars.length; c++) {
       var car = cars[c];
       car.x += car.dir * car.speed * dt;
-      if (car.dir > 0 && car.x > W + 60) car.x = -80;
-      if (car.dir < 0 && car.x < -80) car.x = W + 60;
+      if (car.dir > 0 && car.x > W + 100) car.x = -110;
+      if (car.dir < 0 && car.x < -110) car.x = W + 100;
     }
 
     updateAgents(dt);
@@ -917,7 +942,7 @@
     }
     for (var j = 0; j < agents.length; j++) {
       var a = agents[j];
-      if (Math.hypot(pos.x - a.x, pos.y - a.y) < 24) {
+      if (Math.hypot(pos.x - a.x, pos.y - a.y) < 30) {
         return { kind: "agent", id: a.id };
       }
     }
