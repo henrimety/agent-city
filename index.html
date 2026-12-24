@@ -57,13 +57,13 @@
   .cityWrap {
     position: relative;
     width: 100%;
-    height: clamp(520px, 72vh, 820px);
+    height: clamp(520px, 74vh, 840px);
     border: 1px solid var(--line);
     border-radius: 14px;
     overflow: hidden;
-    background: #eef5f8;
+    background: #dfeaf2;
   }
-  canvas { display: block; width: 100%; height: 100%; }
+  .cityWrap canvas { display: block; }
   .panels {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -148,7 +148,7 @@
 </header>
 
 <main>
-  <div class="cityWrap" id="cityWrap"><canvas id="city"></canvas></div>
+  <div class="cityWrap" id="cityWrap"></div>
   <div class="panels">
     <section>
       <h2>Agents</h2>
@@ -162,56 +162,55 @@
 </main>
 
 <footer>
-  Pixel-art city, drawn with canvas. Everything runs in your browser: no accounts, no network calls, nothing leaves the page.
+  3D city, built with Three.js. Everything runs in your browser: no accounts, no network calls, nothing leaves the page.
 </footer>
 
+<script src="three.min.js"></script>
 <script>
 (function () {
   "use strict";
 
-  var canvas = document.getElementById("city");
-  var ctx = canvas.getContext("2d");
   var wrap = document.getElementById("cityWrap");
 
   var PROJECTS = [
     {
       id: "guest-core", name: "Concierge Core", district: "Hotel",
-      color: "#b45309", tint: "#fdebd0",
+      color: "#b45309", tint: 0xfdebd0,
       desc: "The main app: property details, the chat assistant, and the guest session flow.",
       tech: ["HTML/JS", "Chat flow"],
       tasks: ["Room data and rates", "Chat assistant flow"]
     },
     {
       id: "guest-services", name: "Weather + Map", district: "Hotel",
-      color: "#0369a1", tint: "#dbeafe",
+      color: "#0369a1", tint: 0xdbeafe,
       desc: "Live weather from Open-Meteo and the neighborhood map.",
       tech: ["Open-Meteo", "OpenStreetMap"],
       tasks: ["Live weather feed", "Map integration"]
     },
     {
       id: "northstar-marketing", name: "Marketing Site", district: "Financial",
-      color: "#047857", tint: "#d9f0e3",
+      color: "#047857", tint: 0xd9f0e3,
       desc: "The public site for NorthStar Payments, served from GitHub Pages.",
       tech: ["HTML/CSS", "GitHub Pages"],
       tasks: ["Pages configuration", "Shared styling"]
     },
     {
       id: "northstar-merchant", name: "Merchant App", district: "Financial",
-      color: "#0e7490", tint: "#d9eef2",
+      color: "#0e7490", tint: 0xd9eef2,
       desc: "The merchant-facing app shell, also hosted on Pages.",
       tech: ["HTML/JS", "Static hosting"],
       tasks: ["App shell", "Hosting and deploy"]
     },
     {
       id: "hermes-session", name: "Session Files", district: "Operations",
-      color: "#6d28d9", tint: "#ece5fb",
+      color: "#6d28d9", tint: 0xece5fb,
       desc: "The session state this assistant works from.",
       tech: ["Local files", "Agent runtime"],
       tasks: ["Session files", "Browser automation"]
     },
     {
       id: "hermes-deploy", name: "Deploy & Verify", district: "Operations",
-      color: "#0f766e", tint: "#d6f0ec",
+      color: "#0f766e", tint: 0xd6f0ec,
       desc: "Publishing the built site and checking that it loads.",
       tech: ["Git", "GitHub Pages"],
       tasks: ["Deploy and verify"]
@@ -219,69 +218,22 @@
   ];
 
   var AGENT_DEFS = [
-    { id: "mira", name: "Mira", role: "Builder", color: "#2563eb" },
-    { id: "owen", name: "Owen", role: "Integrator", color: "#047857" },
-    { id: "tess", name: "Tess", role: "Reviewer", color: "#b45309" }
+    { id: "mira", name: "Mira", role: "Builder", color: 0x2563eb, hair: 0x2b2b2b },
+    { id: "owen", name: "Owen", role: "Integrator", color: 0x047857, hair: 0x1f2937 },
+    { id: "tess", name: "Tess", role: "Reviewer", color: 0xb45309, hair: 0x8a4b2a }
   ];
-
-  var PIX = 2;
-  var C = {
-    skyTop: "#cfe3ee", skyMid: "#e6eff3", skyLow: "#f3f0e2",
-    grass: "#cfe0b4", grassDark: "#bfd3a1",
-    road: "#4f5661", roadMark: "#e8e6df", side: "#e3e1d9", curb: "#c9c6ba",
-    ink: "#1f2937"
-  };
-
-  var LEGS_A = ["..pp......pp....", "..pp......pp....", "..pp......pp...."];
-  var LEGS_B = ["...pp....pp.....", "...pp....pp.....", "...pp....pp....."];
-  var SHIRT_ROWS = [
-    "......hhhh......",
-    "....ssssssss....",
-    "....ssssssss....",
-    "....ssssssss....",
-    "..ssssssssssss..",
-    "..cccccccccccc..",
-    "..cccccccccccc..",
-    "..cccccccccccc..",
-    "..cccccccccc...."
-  ];
-
-  function spriteFor(working, frame) {
-    var rows = SHIRT_ROWS.slice();
-    rows[5] = working ? "..sccccccccs...." : "..cccccccccccc..";
-    return rows.concat(frame ? LEGS_B : LEGS_A);
-  }
-
-  var PALETTE = { h: "#3a2b22", s: "#e2b38d", p: "#3a4450" };
-
-  var W = 0, H = 0, DPR = 1;
-  var buildings = [];
-  var cars = [];
-  var particles = [];
-  var roadTop = 300, roadH = 40;
-  var plaza = { x: 0, y: 0 };
-  var elapsed = 0;
-  var running = true;
-  var speed = 1;
-  var selected = null;
-  var allShipped = false;
-
-  var agents = AGENT_DEFS.map(function (d) {
-    return {
-      id: d.id, name: d.name, role: d.role, color: d.color,
-      x: 0, y: 0, tx: 0, ty: 0, state: "plaza", timer: 0, target: null,
-      workTimer: 0, status: "Gathering", ps: 3, frame: 0
-    };
-  });
 
   var done = {};
   PROJECTS.forEach(function (p) { done[p.id] = 0; });
 
-  function snap(v) { return Math.round(v / PIX) * PIX; }
-  function h2(n) {
-    var x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-    return x - Math.floor(x);
-  }
+  var buildings = [];
+  var agents = [];
+  var cars = [];
+  var scene, camera, renderer, clock;
+  var selected = null;
+  var allShipped = false;
+  var running = true;
+  var speed = 1;
 
   function totalTasks() {
     return PROJECTS.reduce(function (n, p) { return n + p.tasks.length; }, 0);
@@ -301,470 +253,510 @@
     return null;
   }
 
-  function layout() {
-    var margin = Math.max(16, W * 0.03);
-    var gap = Math.max(14, Math.min(28, W * 0.02));
-    var avail = W - margin * 2 - gap * (PROJECTS.length - 1);
-    var bw = avail / PROJECTS.length;
+  function makeBuilding(def, x, h) {
+    var g = new THREE.Group();
+    var bodyMat = new THREE.MeshStandardMaterial({ color: def.tint, roughness: 0.92 });
+    var body = new THREE.Mesh(new THREE.BoxGeometry(16, h, 14), bodyMat);
+    body.position.y = h / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
 
-    var topY = Math.max(80, H * 0.16);
-    var bh = Math.min(H * 0.42, 360);
-    roadTop = topY + bh + Math.max(40, H * 0.08);
-    roadH = Math.max(44, H * 0.11);
-    plaza.y = roadTop + roadH + Math.max(70, H * 0.14);
-    plaza.x = Math.round(W / 2);
+    var roof = new THREE.Mesh(
+      new THREE.BoxGeometry(17, 1.4, 15),
+      new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.8 })
+    );
+    roof.position.y = h + 0.7;
+    roof.castShadow = true;
+    g.add(roof);
 
-    buildings = PROJECTS.map(function (p, i) {
-      var x = margin + i * (bw + gap);
-      return {
-        id: p.id, name: p.name, district: p.district, color: p.color, tint: p.tint,
-        desc: p.desc, tech: p.tech, tasks: p.tasks, done: done[p.id],
-        x: x, y: topY, w: bw, h: bh,
-        doorX: x + bw / 2, doorY: topY + bh + PIX * 6
-      };
-    });
-
-    if (cars.length === 0) {
-      cars = [
-        { x: -90, y: roadTop + PIX * 4, dir: 1, speed: 52, color: "#2f6f8f" },
-        { x: W * 0.45, y: roadTop + roadH - PIX * 9, dir: -1, speed: 44, color: "#b45309" },
-        { x: W * 0.8, y: roadTop + PIX * 4, dir: 1, speed: 64, color: "#4b5563" },
-        { x: W * 0.2, y: roadTop + roadH - PIX * 9, dir: -1, speed: 48, color: "#0f766e" }
-      ];
+    if (def.id.length % 3 === 0) {
+      var tank = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.1, 2.4, 12),
+        new THREE.MeshStandardMaterial({ color: 0x8a8f98, roughness: 0.9 })
+      );
+      tank.position.set(4.5, h + 3.4, -4);
+      tank.castShadow = true;
+      g.add(tank);
+    } else if (def.id.length % 3 === 1) {
+      var vent = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, 1.2, 1.6),
+        new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9 })
+      );
+      vent.position.set(-4, h + 1.8, -5);
+      vent.castShadow = true;
+      g.add(vent);
     } else {
-      cars.forEach(function (car, i) {
-        car.y = i % 2 === 0 ? roadTop + PIX * 4 : roadTop + roadH - PIX * 9;
-      });
-    }
-  }
-
-  function resize() {
-    var rect = wrap.getBoundingClientRect();
-    DPR = Math.min(2, window.devicePixelRatio || 1);
-    W = Math.max(360, rect.width);
-    H = Math.max(420, rect.height);
-    canvas.width = Math.round(W * DPR);
-    canvas.height = Math.round(H * DPR);
-    canvas.style.width = W + "px";
-    canvas.style.height = H + "px";
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    layout();
-    var ps = W < 640 ? 2 : 3;
-    agents.forEach(function (a) { a.ps = ps; });
-  }
-
-  function drawPixelSprite(sprite, x, y, scale, shirt) {
-    for (var r = 0; r < sprite.length; r++) {
-      var row = sprite[r];
-      for (var c = 0; c < row.length; c++) {
-        var ch = row[c];
-        if (ch === ".") continue;
-        ctx.fillStyle = ch === "c" ? shirt : PALETTE[ch];
-        ctx.fillRect(Math.round(x) + c * scale, Math.round(y) + r * scale, scale, scale);
-      }
-    }
-  }
-
-  function drawCloud(x, y, s) {
-    ctx.fillStyle = "rgba(255,255,255,0.94)";
-    var o = PIX * 5 * s;
-    ctx.fillRect(x, y + o * 0.45, o * 2.2, o * 0.8);
-    ctx.fillRect(x + o * 0.7, y, o * 1.8, o * 1.1);
-    ctx.fillRect(x - o * 0.7, y + o * 0.3, o * 1.4, o * 0.9);
-  }
-
-  function drawSky() {
-    var bands = 14;
-    for (var i = 0; i < bands; i++) {
-      var t = i / (bands - 1);
-      ctx.fillStyle = t < 0.45 ? C.skyTop : (t < 0.8 ? C.skyMid : C.skyLow);
-      ctx.fillRect(0, snap(H * i / bands), W, snap(H / bands) + PIX);
-    }
-    var sx = snap(W * 0.9), sy = snap(H * 0.08), s = PIX * 4;
-    ctx.fillStyle = "#f6d97a";
-    ctx.fillRect(sx, sy, s * 3, s * 3);
-    ctx.fillStyle = "rgba(246,217,122,0.35)";
-    ctx.fillRect(sx - s, sy + s, s * 5, s);
-    ctx.fillRect(sx - s, sy - s, s * 5, s);
-
-    var drift = (elapsed * 2) % (W + 300);
-    drawCloud(-100 + drift, H * 0.10, 1.8);
-    drawCloud(W * 0.42 + Math.sin(elapsed * 0.2) * 6, H * 0.05, 1.2);
-  }
-
-  function drawDistantBlocks() {
-    var base = roadTop - PIX * 6;
-    var x = -PIX * 10;
-    var i = 0;
-    while (x < W + PIX * 10) {
-      var h = PIX * (20 + Math.floor(h2(i * 1.7) * 40));
-      ctx.fillStyle = "rgba(150,170,180," + (0.35 + 0.25 * h2(i * 3.3)).toFixed(2) + ")";
-      ctx.fillRect(Math.round(x), base - h, PIX * 10, h);
-      if (h2(i * 5.1) > 0.65) {
-        ctx.fillStyle = "rgba(120,145,160,0.5)";
-        ctx.fillRect(Math.round(x) + PIX * 3, base - h + PIX * 6, PIX * 4, PIX * 3);
-      }
-      x += PIX * (16 + Math.floor(h2(i * 7.7) * 14));
-      i++;
-    }
-  }
-
-  function drawGround() {
-    ctx.fillStyle = C.grass;
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = C.grassDark;
-    for (var y = PIX * 12; y < H; y += PIX * 22) {
-      ctx.fillRect(0, y, W, PIX * 2);
-    }
-    for (var i = 0; i < 90; i++) {
-      var gx = ((i * 137) % Math.floor(W)) + 8;
-      var gy = ((i * 53) % Math.floor(H)) + 8;
-      ctx.fillStyle = i % 3 ? "rgba(90,120,70,0.2)" : "rgba(255,255,255,0.22)";
-      ctx.fillRect(gx, gy, PIX, PIX);
-    }
-  }
-
-  function drawRoad() {
-    var side = PIX * 6;
-    ctx.fillStyle = C.side;
-    ctx.fillRect(0, roadTop - side, W, side);
-    ctx.fillRect(0, roadTop + roadH, W, side);
-    ctx.fillStyle = C.curb;
-    ctx.fillRect(0, roadTop - side - PIX, W, PIX);
-    ctx.fillRect(0, roadTop + roadH + side, W, PIX);
-
-    ctx.fillStyle = C.road;
-    ctx.fillRect(0, roadTop, W, roadH);
-
-    var cy = roadTop + Math.round(roadH / 2);
-    ctx.fillStyle = C.roadMark;
-    for (var x = 0; x < W; x += PIX * 16) {
-      ctx.fillRect(x, cy - PIX / 2, PIX * 8, PIX);
-    }
-    for (var c = 0; c < 6; c++) {
-      ctx.fillStyle = "rgba(232,230,223,0.85)";
-      ctx.fillRect(PIX * 6, roadTop + PIX * 2, PIX * 2, roadH - PIX * 4);
-    }
-  }
-
-  function drawPlaza() {
-    var w = Math.min(340, W * 0.34);
-    var h = 92;
-    var x = Math.round(plaza.x - w / 2);
-    var y = Math.round(plaza.y - h / 2);
-    ctx.fillStyle = "#d9d7cc";
-    ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = "#cbc7ba";
-    ctx.fillRect(x, y + h - PIX * 4, w, PIX * 4);
-    ctx.strokeStyle = "rgba(60,60,60,0.35)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    ctx.fillStyle = "rgba(90,90,90,0.5)";
-    ctx.font = "700 11px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("PLAZA", x + w / 2, y + h / 2 + 4);
-    ctx.textAlign = "left";
-  }
-
-  function drawTree(x, y, s) {
-    ctx.fillStyle = "#6b4a32";
-    ctx.fillRect(x + PIX, y + PIX * 5, PIX, PIX * 8);
-    ctx.fillStyle = "#4f8a4b";
-    ctx.fillRect(x, y, PIX * 5 * s, PIX * 5 * s);
-    ctx.fillStyle = "#5f9d58";
-    ctx.fillRect(x + PIX, y, PIX * 3 * s, PIX * 3 * s);
-    ctx.fillRect(x + PIX, y + PIX * 2 * s, PIX * 2 * s, PIX * 2 * s);
-    ctx.fillStyle = "rgba(255,255,255,0.35)";
-    ctx.fillRect(x + PIX, y, PIX, PIX);
-  }
-
-  function drawCar(car) {
-    var ps = 3;
-    var x = snap(car.x), y = snap(car.y);
-    ctx.fillStyle = "rgba(20,30,40,0.22)";
-    ctx.fillRect(x + ps, y + ps * 3, ps * 13, ps * 7);
-    ctx.fillStyle = car.color;
-    ctx.fillRect(x, y, ps * 11, ps * 6);
-    ctx.fillRect(x + ps * 4, y - ps * 3, ps * 5, ps * 4);
-    ctx.fillStyle = "rgba(220,240,255,0.85)";
-    ctx.fillRect(x + ps * 5, y - ps * 3, ps * 3, ps * 2);
-    ctx.fillStyle = "#2b323a";
-    ctx.fillRect(x + ps, y + ps * 6, ps * 3, ps * 3);
-    ctx.fillRect(x + ps * 8, y + ps * 6, ps * 3, ps * 3);
-    ctx.fillStyle = "#f6d97a";
-    ctx.fillRect(car.dir > 0 ? x + ps * 10 : x, y + ps, ps, ps * 2);
-  }
-
-  function drawProgress(x, y, w, done, total) {
-    var segs = 12;
-    var segW = (w - PIX * 8) / segs;
-    var filled = Math.round((done / total) * segs);
-    for (var s = 0; s < segs; s++) {
-      ctx.fillStyle = s < filled ? "#0f766e" : "rgba(15,23,42,0.16)";
-      ctx.fillRect(x + PIX * 4 + s * segW, y, segW - PIX, PIX * 5);
-    }
-  }
-
-  function label(text, cx, y, size, color) {
-    ctx.font = "700 " + size + "px system-ui, sans-serif";
-    var w = ctx.measureText(text).width + PIX * 8;
-    ctx.fillStyle = "rgba(255,255,255,0.88)";
-    ctx.fillRect(cx - w / 2, y - size * 0.9, w, size * 1.6);
-    ctx.fillStyle = color || C.ink;
-    ctx.textAlign = "center";
-    ctx.fillText(text, cx, y + size * 0.45);
-    ctx.textAlign = "left";
-  }
-
-  function drawBuilding(b) {
-    var x = snap(b.x), y = snap(b.y), w = snap(b.w), h = snap(b.h);
-
-    ctx.fillStyle = "rgba(20,30,40,0.22)";
-    ctx.fillRect(x + PIX * 3, y + PIX * 6, w, h);
-
-    ctx.fillStyle = b.tint;
-    ctx.fillRect(x, y, w, h);
-
-    ctx.fillStyle = "rgba(15,23,42,0.10)";
-    ctx.fillRect(x + w - PIX * 6, y, PIX * 6, h);
-
-    ctx.fillStyle = "rgba(15,23,42,0.07)";
-    ctx.fillRect(x, y + Math.round(h * 0.5), w, Math.round(h * 0.5));
-
-    ctx.fillStyle = b.color;
-    ctx.fillRect(x, y, w, PIX * 6);
-    ctx.fillStyle = "rgba(255,255,255,0.35)";
-    ctx.fillRect(x, y + PIX * 6, w, PIX * 2);
-
-    if (b.id.length % 3 === 0) {
-      ctx.fillStyle = "#8a8f98";
-      ctx.fillRect(x + w - PIX * 12, y + PIX * 10, PIX * 8, PIX * 10);
-      ctx.fillStyle = "#6b7280";
-      ctx.fillRect(x + w - PIX * 10, y + PIX * 8, PIX * 4, PIX * 4);
-    } else if (b.id.length % 3 === 1) {
-      ctx.fillStyle = "rgba(47,62,78,0.55)";
-      ctx.fillRect(x + PIX * 6, y + PIX * 10, PIX * 5, PIX * 4);
-      ctx.fillRect(x + PIX * 14, y + PIX * 14, PIX * 4, PIX * 3);
-    } else {
-      ctx.strokeStyle = "rgba(47,62,78,0.5)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x + PIX * 8, y + PIX * 10);
-      ctx.lineTo(x + PIX * 8, y - PIX * 10);
-      ctx.stroke();
-      ctx.lineWidth = 1;
+      var mast = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.12, 6, 6),
+        new THREE.MeshStandardMaterial({ color: 0x4b5563 })
+      );
+      mast.position.set(4, h + 4, -4);
+      g.add(mast);
     }
 
-    ctx.strokeStyle = "rgba(15,23,42,0.3)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    var door = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 3.2, 0.5),
+      new THREE.MeshStandardMaterial({ color: 0x2f3944, roughness: 0.8 })
+    );
+    door.position.set(0, 1.6, 7.4);
+    g.add(door);
 
-    var padX = PIX * 8;
-    var top = y + PIX * 18;
-    var availW = w - padX * 2;
-    var cols = Math.max(3, Math.floor(availW / (PIX * 18)));
-    var gapX = PIX * 4;
-    var winW = (availW - (cols - 1) * gapX) / cols;
-    var winH = PIX * 8;
-    var gapY = PIX * 6;
-    var rows = Math.max(2, Math.floor((h - (top - y) - PIX * 60) / (winH + gapY)));
-    var progress = b.done / b.tasks.length;
-    var litBias = 0.15 + progress * 0.5 + (b.id.length % 3) * 0.04;
+    var awning = new THREE.Mesh(
+      new THREE.BoxGeometry(7, 0.7, 2.4),
+      new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.9 })
+    );
+    awning.position.set(0, 4.4, 7.2);
+    g.add(awning);
 
+    var winMatDark = new THREE.MeshStandardMaterial({ color: 0x2b3440, roughness: 0.7 });
+    var winMatLit = new THREE.MeshStandardMaterial({ color: 0xf2c879, emissive: 0x3a2c10, roughness: 0.6 });
+    var cols = 4, rows = Math.max(3, Math.min(6, Math.floor(h / 6)));
     for (var r = 0; r < rows; r++) {
       for (var c = 0; c < cols; c++) {
-        var idx = r * cols + c;
-        var lit = h2(idx * 3.1 + b.id.length * 7.7) < litBias;
-        var wx = x + padX + c * (winW + gapX);
-        var wy = top + r * (winH + gapY);
-        ctx.fillStyle = lit ? "#f2c879" : "rgba(47,62,78,0.22)";
-        ctx.fillRect(wx, wy, winW, winH);
-        ctx.strokeStyle = "rgba(255,255,255,0.55)";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(wx + 0.5, wy + 0.5, winW - 1, winH - 1);
-        ctx.fillStyle = "rgba(47,62,78,0.35)";
-        ctx.fillRect(wx + winW / 2 - PIX / 2, wy, PIX, winH);
-        ctx.fillRect(wx, wy + winH / 2 - PIX / 2, winW, PIX);
-        ctx.lineWidth = 1;
+        var lit = ((c * 7 + r * 13 + def.id.length) % 5) < 3;
+        var w = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.2, 3.2),
+          lit ? winMatLit : winMatDark
+        );
+        w.position.set(-5 + c * 3.4, 5 + r * 3.4, 7.06);
+        g.add(w);
       }
     }
 
-    var sfY = y + h - PIX * 16;
-    for (var xx = x, k = 0; xx < x + w; xx += PIX * 8, k++) {
-      ctx.fillStyle = k % 2 ? b.color : "#f8fafc";
-      ctx.fillRect(xx, sfY - PIX * 6, Math.min(PIX * 8, x + w - xx), PIX * 6);
-    }
-    ctx.fillStyle = "rgba(255,255,255,0.75)";
-    ctx.fillRect(x, sfY, w, PIX * 3);
-    ctx.fillStyle = "#2f3944";
-    ctx.fillRect(x + Math.round(w / 2) - PIX * 4, sfY + PIX * 3, PIX * 8, PIX * 12);
-    ctx.fillStyle = "rgba(255,255,255,0.28)";
-    ctx.fillRect(x + Math.round(w / 2) - PIX * 4, sfY + PIX * 3, PIX * 8, PIX * 3);
-    drawProgress(x, y + h - PIX * 44, w, b.done, b.tasks.length);
-
-    if (b.done >= b.tasks.length) {
-      ctx.fillStyle = "#047857";
-      ctx.fillRect(x + w - PIX * 34, y + PIX * 8, PIX * 28, PIX * 13);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "700 10px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("SHIPPED", x + w - PIX * 20, y + PIX * 14);
-      ctx.textBaseline = "alphabetic";
-    }
-
-    label(b.name, x + w / 2, y - PIX * 14, w < 200 ? 15 : 18, C.ink);
-    label(b.district, x + w / 2, y - PIX * 2, 11, "#4b5563");
-
-    if (selected && selected.kind === "building" && selected.id === b.id) {
-      ctx.strokeStyle = "#0f766e";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([PIX * 4, PIX * 3]);
-      ctx.strokeRect(x - PIX * 3 + 0.5, y - PIX * 3 + 0.5, w + PIX * 6 - 1, h + PIX * 6 - 1);
-      ctx.setLineDash([]);
-    }
+    g.position.set(x, 0, -24);
+    scene.add(g);
+    return { id: def.id, group: g, def: def, h: h, x: x };
   }
 
-  function drawAgent(a) {
-    var ps = a.ps;
-    var ax = snap(a.x), ay = snap(a.y);
-    var sprite = spriteFor(a.state === "work", a.frame);
+  function makeAgent(def) {
+    var g = new THREE.Group();
+    var skin = new THREE.MeshStandardMaterial({ color: 0xe8b98f, roughness: 0.65 });
+    var shirt = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.85 });
+    var pant = new THREE.MeshStandardMaterial({ color: 0x3a4450, roughness: 0.9 });
+    var hairMat = new THREE.MeshStandardMaterial({ color: def.hair, roughness: 0.9 });
+    var dark = new THREE.MeshStandardMaterial({ color: 0x2b323a, roughness: 0.8 });
+    var white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+    var pupilMat = new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.4 });
 
-    ctx.fillStyle = "rgba(20,30,40,0.24)";
-    ctx.fillRect(ax - ps * 5, ay + ps * 5, ps * 10, ps);
+    var legL = new THREE.Group();
+    legL.position.set(-0.5, 1.75, 0);
+    var legLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 1.55, 12), pant);
+    legLMesh.position.y = -0.78;
+    legL.add(legLMesh);
+    var footL = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.32, 1.0), dark);
+    footL.position.set(0, -1.62, 0.25);
+    legL.add(footL);
+    g.add(legL);
 
-    var bob = (a.state === "walk" && a.frame % 2 === 0) ? -ps : 0;
-    drawPixelSprite(sprite, ax - (sprite[0].length * ps) / 2, ay - sprite.length * ps + bob, ps, a.color);
+    var legR = legL.clone();
+    legR.position.x = 0.5;
+    g.add(legR);
 
-    if (a.state === "work") {
-      var p = Math.min(1, a.workTimer / 2.1);
-      var bw = ps * 14;
-      var bx = snap(a.x) - bw / 2;
-      var by = snap(a.y) - sprite.length * ps - ps * 6;
-      ctx.fillStyle = "rgba(20,30,40,0.3)";
-      ctx.fillRect(bx, by, bw, ps);
-      ctx.fillStyle = a.color;
-      ctx.fillRect(bx, by, Math.round(bw * p), ps);
+    var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.88, 2.1, 14), shirt);
+    torso.position.y = 2.85;
+    torso.castShadow = true;
+    g.add(torso);
+
+    var chest = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 12), shirt);
+    chest.position.y = 3.45;
+    chest.scale.y = 0.78;
+    chest.castShadow = true;
+    g.add(chest);
+
+    function makeArm(side) {
+      var pivot = new THREE.Group();
+      pivot.position.set(side * 1.12, 3.45, 0);
+      var upper = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.3, 1.35, 10), shirt);
+      upper.position.y = -0.68;
+      pivot.add(upper);
+      var hand = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), skin);
+      hand.position.y = -1.42;
+      pivot.add(hand);
+      g.add(pivot);
+      return pivot;
     }
 
-    if (selected && selected.kind === "agent" && selected.id === a.id) {
-      ctx.strokeStyle = C.ink;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(ax - ps * 8 + 0.5, ay - sprite.length * ps - ps * 6 + 0.5, ps * 16 - 1, sprite.length * ps + ps * 6 - 1);
-    }
+    var armL = makeArm(-1);
+    var armR = makeArm(1);
+
+    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 0.55, 10), skin);
+    neck.position.y = 4.15;
+    g.add(neck);
+
+    var head = new THREE.Mesh(new THREE.SphereGeometry(1.12, 24, 18), skin);
+    head.position.y = 5.45;
+    head.castShadow = true;
+    g.add(head);
+
+    var hair = new THREE.Mesh(new THREE.SphereGeometry(1.14, 20, 14), hairMat);
+    hair.position.set(0, 5.75, -0.05);
+    hair.scale.set(1, 0.72, 1.02);
+    g.add(hair);
+
+    var hairBack = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 12), hairMat);
+    hairBack.position.set(0, 5.2, -0.32);
+    hairBack.scale.set(1, 0.8, 0.95);
+    g.add(hairBack);
+
+    var eyeGeo = new THREE.SphereGeometry(0.32, 16, 12);
+    var pupilGeo = new THREE.SphereGeometry(0.15, 10, 8);
+    var eyeL = new THREE.Mesh(eyeGeo, white);
+    eyeL.position.set(-0.44, 5.6, 1.03);
+    var eyeR = new THREE.Mesh(eyeGeo, white);
+    eyeR.position.set(0.44, 5.6, 1.03);
+    g.add(eyeL, eyeR);
+
+    var pupL = new THREE.Mesh(pupilGeo, pupilMat);
+    pupL.position.set(-0.46, 5.57, 1.32);
+    var pupR = new THREE.Mesh(pupilGeo, pupilMat);
+    pupR.position.set(0.46, 5.57, 1.32);
+    g.add(pupL, pupR);
+
+    var browGeo = new THREE.BoxGeometry(0.62, 0.11, 0.12);
+    var browL = new THREE.Mesh(browGeo, hairMat);
+    browL.position.set(-0.46, 6.05, 1.02);
+    browL.rotation.z = 0.12;
+    var browR = new THREE.Mesh(browGeo, hairMat);
+    browR.position.set(0.46, 6.05, 1.02);
+    browR.rotation.z = -0.12;
+    g.add(browL, browR);
+
+    var mouth = new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.07, 8, 20, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0x8a4b3a, roughness: 0.7 })
+    );
+    mouth.position.set(0, 4.95, 1.1);
+    mouth.rotation.z = Math.PI;
+    g.add(mouth);
+
+    var blushMat = new THREE.MeshStandardMaterial({ color: 0xe88b84, transparent: true, opacity: 0.5 });
+    var blushL = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), blushMat);
+    blushL.position.set(-0.95, 5.15, 1.02);
+    var blushR = blushL.clone();
+    blushR.position.x = 0.95;
+    g.add(blushL, blushR);
+
+    g.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    });
+
+    scene.add(g);
+
+    return {
+      def: def,
+      group: g,
+      legL: legL, legR: legR,
+      armL: armL, armR: armR,
+      torso: torso,
+      target: new THREE.Vector3(0, 0, 40),
+      state: "plaza",
+      workTimer: 0,
+      status: "Gathering",
+      plazaTimer: 0
+    };
   }
 
-  function drawHandoffs() {
-    for (var i = 0; i < agents.length; i++) {
-      for (var j = i + 1; j < agents.length; j++) {
-        var a = agents[i], b = agents[j];
-        if (a.state === "plaza" && b.state === "plaza") {
-          var d = Math.hypot(a.x - b.x, a.y - b.y);
-          if (d < 220 && d > 0) {
-            ctx.strokeStyle = "rgba(31,41,55,0.5)";
-            ctx.lineWidth = 1;
-            ctx.setLineDash([PIX * 4, PIX * 3]);
-            ctx.beginPath();
-            ctx.moveTo(snap(a.x), snap(a.y));
-            ctx.lineTo(snap(b.x), snap(b.y));
-            ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.fillStyle = "rgba(31,41,55,0.75)";
-            ctx.font = "600 12px system-ui, sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText("handoff", (snap(a.x) + snap(b.x)) / 2, (snap(a.y) + snap(b.y)) / 2 - PIX * 5);
-            ctx.textAlign = "left";
-          }
+  function makeCar(color) {
+    var g = new THREE.Group();
+    var body = new THREE.Mesh(
+      new THREE.BoxGeometry(4.2, 1.5, 2),
+      new THREE.MeshStandardMaterial({ color: color, roughness: 0.45 })
+    );
+    body.position.y = 1.15;
+    body.castShadow = true;
+    g.add(body);
+    var cabin = new THREE.Mesh(
+      new THREE.BoxGeometry(2.2, 1.1, 1.9),
+      new THREE.MeshStandardMaterial({ color: 0xb9c6cf, roughness: 0.35 })
+    );
+    cabin.position.set(-0.7, 2.15, 0);
+    cabin.castShadow = true;
+    g.add(cabin);
+    var wheelGeo = new THREE.BoxGeometry(0.9, 0.5, 0.9);
+    var wheelMat = new THREE.MeshStandardMaterial({ color: 0x1f2429, roughness: 0.9 });
+    [[-1.6, 0.85, -0.9], [1.6, 0.85, -0.9], [-1.6, 0.85, 0.9], [1.6, 0.85, 0.9]].forEach(function (p) {
+      var w = new THREE.Mesh(wheelGeo, wheelMat);
+      w.position.set(p[0], p[1], p[2]);
+      g.add(w);
+    });
+    return g;
+  }
+
+  function makeTree(x, z) {
+    var g = new THREE.Group();
+    var trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.32, 1.8, 8),
+      new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 1 })
+    );
+    trunk.position.y = 0.9;
+    g.add(trunk);
+    var leafMat = new THREE.MeshStandardMaterial({ color: 0x4f8a4b, roughness: 1 });
+    var leaf1 = new THREE.Mesh(new THREE.SphereGeometry(1.7, 12, 10), leafMat);
+    leaf1.position.y = 2.7;
+    leaf1.castShadow = true;
+    g.add(leaf1);
+    var leaf2 = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), leafMat);
+    leaf2.position.set(1.1, 1.9, 0.4);
+    leaf2.castShadow = true;
+    g.add(leaf2);
+    g.position.set(x, 0, z);
+    scene.add(g);
+  }
+
+  function init() {
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+    wrap.appendChild(renderer.domElement);
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdfeaf2);
+    scene.fog = new THREE.Fog(0xdfeaf2, 260, 620);
+
+    camera = new THREE.PerspectiveCamera(42, wrap.clientWidth / wrap.clientHeight, 0.1, 1200);
+    camera.position.set(0, 78, 215);
+    camera.lookAt(0, 6, -6);
+
+    scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x8fb46a, 0.95));
+
+    var dir = new THREE.DirectionalLight(0xffffff, 1.0);
+    dir.position.set(80, 150, 110);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(1024, 1024);
+    dir.shadow.camera.left = -150;
+    dir.shadow.camera.right = 150;
+    dir.shadow.camera.top = 150;
+    dir.shadow.camera.bottom = -150;
+    dir.shadow.camera.near = 10;
+    dir.shadow.camera.far = 500;
+    scene.add(dir);
+
+    var ground = new THREE.Mesh(
+      new THREE.CircleGeometry(260, 48),
+      new THREE.MeshStandardMaterial({ color: 0x9dc47f, roughness: 1 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    var road = new THREE.Mesh(
+      new THREE.BoxGeometry(260, 0.8, 36),
+      new THREE.MeshStandardMaterial({ color: 0x4f5661, roughness: 0.95 })
+    );
+    road.position.set(0, 0.4, 4);
+    road.receiveShadow = true;
+    scene.add(road);
+
+    var sidewalkMat = new THREE.MeshStandardMaterial({ color: 0xe3e1d9, roughness: 1 });
+    [-1, 1].forEach(function (s) {
+      var side = new THREE.Mesh(new THREE.BoxGeometry(260, 0.8, 8), sidewalkMat);
+      side.position.set(0, 0.5, s > 0 ? 26 : -20);
+      scene.add(side);
+    });
+
+    var plaza = new THREE.Mesh(
+      new THREE.CylinderGeometry(14, 14, 0.7, 36),
+      new THREE.MeshStandardMaterial({ color: 0xd9d7cc, roughness: 1 })
+    );
+    plaza.position.set(0, 0.4, 40);
+    plaza.receiveShadow = true;
+    scene.add(plaza);
+
+    var spans = [-52, -31, -10, 12, 33, 54];
+    var heights = [26, 21, 30, 23, 27, 20];
+    PROJECTS.forEach(function (p, i) {
+      buildings.push(makeBuilding(p, spans[i], heights[i]));
+    });
+
+    AGENT_DEFS.forEach(function (d) {
+      var a = makeAgent(d);
+      a.group.position.set(-30 + (AGENT_DEFS.indexOf(d) * 9), 0, 40);
+      a.target.set(a.group.position.x, 0, 40);
+      agents.push(a);
+    });
+
+    var carColors = [0x2f6f8f, 0xb45309, 0x4b5563, 0x0f766e];
+    for (var i = 0; i < 4; i++) {
+      var c = makeCar(carColors[i]);
+      c.position.set(-120 + i * 80, 0.8, i % 2 === 0 ? -4 : 16);
+      c.userData = { dir: i % 2 === 0 ? 1 : -1, speed: 18 + (i % 3) * 8 };
+      scene.add(c);
+      cars.push(c);
+    }
+
+    makeTree(-90, -40);
+    makeTree(-70, -40);
+    makeTree(70, -40);
+    makeTree(90, -40);
+    makeTree(-60, 62);
+    makeTree(60, 62);
+    makeTree(0, 74);
+  }
+
+  function update(dt) {
+    var t = clock.elapsedTime;
+
+    agents.forEach(function (a) {
+      if (a.state === "walk") {
+        var dx = a.target.x - a.group.position.x;
+        var dz = a.target.z - a.group.position.z;
+        var d = Math.hypot(dx, dz);
+        if (d < 0.6) {
+          a.state = "work";
+          a.workTimer = 0;
+          a.status = "Building: " + projectById(a.targetId).name;
+        } else {
+          var step = 6 * dt;
+          a.group.position.x += (dx / d) * step;
+          a.group.position.z += (dz / d) * step;
+          var swing = Math.sin(t * 7) * 0.55;
+          a.legL.rotation.x = swing;
+          a.legR.rotation.x = -swing;
+          a.armL.rotation.x = -swing * 0.9;
+          a.armR.rotation.x = swing * 0.9;
+          a.group.position.y = Math.abs(Math.sin(t * 7)) * 0.12;
         }
+      } else if (a.state === "work") {
+        a.workTimer += dt;
+        a.legL.rotation.x = 0;
+        a.legR.rotation.x = 0;
+        a.armL.rotation.x = 1.15;
+        a.armR.rotation.x = 1.15;
+        a.torso.scale.y = 1 + Math.sin(t * 6) * 0.02;
+        if (a.workTimer >= 2.1) completeTask(a);
+      } else {
+        a.legL.rotation.x = 0;
+        a.legR.rotation.x = 0;
+        a.armL.rotation.x = 0;
+        a.armR.rotation.x = 0;
+        a.torso.scale.y = 1 + Math.sin(t * 2 + 1) * 0.015;
+        a.group.position.y = 0;
+        a.plazaTimer += dt;
+        if (a.plazaTimer >= 1.1) chooseTarget(a);
       }
-    }
+    });
+
+    cars.forEach(function (c) {
+      var d = c.userData;
+      c.position.x += d.dir * d.speed * dt;
+      if (d.dir > 0 && c.position.x > 140) c.position.x = -140;
+      if (d.dir < 0 && c.position.x < -140) c.position.x = 140;
+    });
   }
 
-  function draw(now) {
-    ctx.clearRect(0, 0, W, H);
-    drawSky();
-    drawGround();
-    drawDistantBlocks();
-    drawRoad();
-    drawPlaza();
-
-    drawTree(snap(W * 0.05), roadTop - PIX * 20, 1.4);
-    drawTree(snap(W * 0.95), roadTop - PIX * 20, 1.4);
-    drawTree(snap(W * 0.16), roadTop + roadH + PIX * 14, 1.1);
-    drawTree(snap(W * 0.84), roadTop + roadH + PIX * 14, 1.1);
-
-    for (var b = 0; b < buildings.length; b++) drawBuilding(buildings[b]);
-
-    for (var i = 0; i < cars.length; i++) drawCar(cars[i]);
-
-    for (var p = 0; p < particles.length; p++) {
-      var pt = particles[p];
-      ctx.globalAlpha = Math.max(0, pt.life / pt.max);
-      ctx.fillStyle = pt.color;
-      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), PIX * 2, PIX * 2);
+  function completeTask(a) {
+    var p = projectById(a.targetId);
+    if (!p) return;
+    if (done[p.id] < p.tasks.length) {
+      done[p.id] += 1;
     }
-    ctx.globalAlpha = 1;
-
-    drawHandoffs();
-    for (var a = 0; a < agents.length; a++) drawAgent(agents[a]);
-
-    if (allShipped) {
-      var bw = Math.min(W - 80, 520);
-      ctx.fillStyle = "rgba(255,255,255,0.94)";
-      ctx.fillRect(Math.round(W / 2 - bw / 2), plaza.y - PIX * 26, bw, PIX * 20);
-      ctx.strokeStyle = "#047857";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(Math.round(W / 2 - bw / 2) + 0.5, plaza.y - PIX * 26 + 0.5, bw - 1, PIX * 20 - 1);
-      ctx.fillStyle = "#065f46";
-      ctx.font = "700 15px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("City shipped — everything is live", W / 2, plaza.y - PIX * 16);
-      ctx.textBaseline = "alphabetic";
+    if (allComplete()) {
+      allShipped = true;
+      a.state = "idle";
+      a.status = "City shipped";
+      return;
     }
+    a.state = "plaza";
+    a.status = "Handing off";
+    a.plazaTimer = 0;
+    a.target.set(0, 0, 40);
   }
 
-  function fmtTime(s) {
-    var m = Math.floor(s / 60);
-    var sec = Math.floor(s % 60);
-    return m + ":" + (sec < 10 ? "0" : "") + sec;
+  function pickTarget(a) {
+    var open = PROJECTS.filter(function (p) { return done[p.id] < p.tasks.length; });
+    if (!open.length) return null;
+    var busy = agents.filter(function (o) {
+      return o !== a && o.state === "work" && o.targetId;
+    });
+    if (busy.length) {
+      var shared = open.filter(function (p) { return p.id === busy[0].targetId; });
+      if (shared.length) return shared[0];
+    }
+    return open[Math.floor(Math.random() * open.length)];
   }
 
-  var agentListEl = document.getElementById("agentList");
-  var buildingDetailEl = document.getElementById("buildingDetail");
-  var statOutput = document.getElementById("statOutput");
-  var statTasks = document.getElementById("statTasks");
-  var statTotal = document.getElementById("statTotal");
-  var statTime = document.getElementById("statTime");
+  function chooseTarget(a) {
+    var p = pickTarget(a);
+    if (!p) {
+      a.state = "idle";
+      a.status = "All shipped";
+      return;
+    }
+    a.targetId = p.id;
+    var b = buildingById(p.id);
+    a.target.set(b.x, 0, -15);
+    a.state = "walk";
+    a.status = "Walking to " + p.name;
+  }
+
+  function render() {
+    renderer.render(scene, camera);
+  }
+
+  document.getElementById("btnPause").addEventListener("click", function () {
+    running = !running;
+    this.textContent = running ? "Pause" : "Resume";
+  });
+
+  document.getElementById("btnSpeed").addEventListener("click", function () {
+    speed = speed === 1 ? 2 : speed === 2 ? 3 : 1;
+    this.textContent = "Speed " + speed + "\u00D7";
+  });
+
+  document.getElementById("btnReset").addEventListener("click", function () {
+    PROJECTS.forEach(function (p) { done[p.id] = 0; });
+    allShipped = false;
+    agents.forEach(function (a) {
+      a.state = "plaza";
+      a.targetId = null;
+      a.workTimer = 0;
+      a.status = "Gathering";
+      a.target.set(a.group.position.x, 0, 40);
+    });
+    renderSidebar();
+  });
+
+  document.addEventListener("keydown", function (ev) {
+    if (ev.code === "Space") {
+      ev.preventDefault();
+      document.getElementById("btnPause").click();
+    }
+  });
+
+  window.addEventListener("resize", function () {
+    camera.aspect = wrap.clientWidth / wrap.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  });
 
   function renderSidebar() {
+    var agentListEl = document.getElementById("agentList");
+    var buildingDetailEl = document.getElementById("buildingDetail");
     agentListEl.innerHTML = "";
     agents.forEach(function (a) {
       var row = document.createElement("div");
       row.className = "agent";
-
       var dot = document.createElement("div");
       dot.className = "dot";
-      dot.style.background = a.color;
-
+      dot.style.background = "#" + a.def.color.toString(16).padStart(6, "0");
       var body = document.createElement("div");
       var who = document.createElement("div");
       who.className = "who";
-      who.textContent = a.name + " — " + a.role;
+      who.textContent = a.name + " — " + a.def.role;
       var where = document.createElement("div");
       where.className = "where";
       where.textContent = a.status;
       body.appendChild(who);
       body.appendChild(where);
-
       row.appendChild(dot);
       row.appendChild(body);
       row.style.cursor = "pointer";
       row.addEventListener("click", function () {
-        selected = (selected && selected.kind === "agent" && selected.id === a.id)
-          ? null
-          : { kind: "agent", id: a.id };
+        selected = (selected && selected.kind === "agent" && selected.id === a.id) ? null : { kind: "agent", id: a.id };
         renderSidebar();
       });
       agentListEl.appendChild(row);
@@ -773,14 +765,14 @@
     if (selected && selected.kind === "building") {
       var b = buildingById(selected.id);
       if (b) {
-        var p = projectById(b.id);
-        var frac = b.done / b.tasks.length;
+        var p = b.def;
+        var frac = b.done / p.tasks.length;
         var html = "";
         html += "<p style='margin:0 0 6px'><strong>" + p.name + "</strong></p>";
         html += "<p class='muted' style='margin:0 0 10px'>" + p.district + " district</p>";
         html += "<p style='margin:0 0 10px'>" + p.desc + "</p>";
         html += "<div class='progress'><span style='width:" + (frac * 100).toFixed(1) + "%'></span></div>";
-        html += "<p class='muted' style='margin:0 0 6px;font-size:13px'>" + b.done + " of " + b.tasks.length + " tasks</p>";
+        html += "<p class='muted' style='margin:0 0 6px;font-size:13px'>" + b.done + " of " + p.tasks.length + " tasks</p>";
         html += "<ul class='tasks'>";
         p.tasks.forEach(function (t, i) {
           html += "<li class='" + (i < b.done ? "done" : "") + "'><span class='mark'>" + (i < b.done ? "\u2713" : "\u25CB") + "</span><span>" + t + "</span></li>";
@@ -797,13 +789,11 @@
         });
       }
     } else if (selected && selected.kind === "agent") {
-      var ag = agents.filter(function (x) { return x.id === selected.id; })[0];
+      var ag = agents.filter(function (x) { return x.name === selected.id || x.id === selected.id; })[0];
       if (ag) {
-        var target = projectById(ag.target);
         buildingDetailEl.innerHTML = "<p style='margin:0 0 6px'><strong>" + ag.name + "</strong></p>"
-          + "<p class='muted' style='margin:0 0 10px'>" + ag.role + "</p>"
-          + "<p style='margin:0 0 6px'>" + ag.status + "</p>"
-          + "<p class='muted' style='margin:0'>" + (target ? target.desc : "All work is complete.") + "</p>";
+          + "<p class='muted' style='margin:0 0 10px'>" + ag.def.role + "</p>"
+          + "<p style='margin:0 0 6px'>" + ag.status + "</p>";
       }
     } else {
       buildingDetailEl.innerHTML = "<p class='muted'>Click a building in the city.</p>";
@@ -812,199 +802,43 @@
 
   function updateStats() {
     var td = tasksDone();
-    statOutput.textContent = String(td * 10);
-    statTasks.textContent = String(td);
-    statTotal.textContent = String(totalTasks());
-    statTime.textContent = fmtTime(elapsed);
+    document.getElementById("statOutput").textContent = String(td * 10);
+    document.getElementById("statTasks").textContent = String(td);
+    document.getElementById("statTotal").textContent = String(totalTasks());
+    document.getElementById("statTime").textContent = fmtTime(elapsed);
   }
 
-  function updateAgents(dt) {
-    agents.forEach(function (a) {
-      if (a.state === "walk") {
-        var dx = a.tx - a.x, dy = a.ty - a.y;
-        var d = Math.hypot(dx, dy);
-        var step = 62 * dt;
-        if (d <= step || d === 0) {
-          a.x = a.tx; a.y = a.ty;
-          a.state = "work";
-          a.workTimer = 0;
-          a.status = "Building: " + projectById(a.target).name;
-        } else {
-          a.x += (dx / d) * step;
-          a.y += (dy / d) * step;
-        }
-      } else if (a.state === "work") {
-        a.workTimer += dt;
-        if (a.workTimer >= 2.1) completeTask(a);
-      } else if (a.state === "plaza") {
-        a.timer += dt;
-        if (a.timer >= 1.1) chooseTarget(a);
-      }
-    });
+  function fmtTime(s) {
+    var m = Math.floor(s / 60);
+    var sec = Math.floor(s % 60);
+    return m + ":" + (sec < 10 ? "0" : "") + sec;
   }
 
-  function completeTask(agent) {
-    var p = projectById(agent.target);
-    if (!p) return;
-    if (done[p.id] < p.tasks.length) {
-      done[p.id] += 1;
-      for (var i = 0; i < 10; i++) {
-        particles.push({
-          x: agent.tx, y: agent.ty - PIX * 12,
-          vx: (Math.random() - 0.5) * 90,
-          vy: (Math.random() - 0.9) * 90,
-          life: 0.7, max: 0.7,
-          color: p.color
-        });
-      }
-    }
-    if (allComplete()) {
-      allShipped = true;
-      agent.state = "idle";
-      agent.status = "City shipped";
-      return;
-    }
-    agent.state = "plaza";
-    agent.timer = 0;
-    agent.status = "Handing off";
-  }
+  init();
 
-  function pickTarget(agent) {
-    var open = PROJECTS.filter(function (p) { return done[p.id] < p.tasks.length; });
-    if (!open.length) return null;
-    var busy = agents.filter(function (o) {
-      return o !== agent && o.state === "work" && o.target;
-    });
-    if (busy.length) {
-      var shared = open.filter(function (p) { return p.id === busy[0].target; });
-      if (shared.length) return shared[0];
-    }
-    return open[Math.floor(Math.random() * open.length)];
-  }
+  clock = new THREE.Clock();
+  renderSidebar();
+  updateStats();
 
-  function chooseTarget(agent) {
-    var p = pickTarget(agent);
-    if (!p) {
-      agent.state = "idle";
-      agent.status = "All shipped";
-      return;
-    }
-    agent.target = p.id;
-    agent.tx = buildingById(p.id).doorX;
-    agent.ty = buildingById(p.id).doorY;
-    agent.state = "walk";
-    agent.status = "Walking to " + p.name;
-  }
-
-  function update(dt) {
-    elapsed += dt;
-    for (var i = particles.length - 1; i >= 0; i--) {
-      var p = particles[i];
-      p.life -= dt;
-      if (p.life <= 0) { particles.splice(i, 1); continue; }
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vy += 260 * dt;
-    }
-    if (particles.length > 300) particles.splice(0, particles.length - 300);
-
-    for (var c = 0; c < cars.length; c++) {
-      var car = cars[c];
-      car.x += car.dir * car.speed * dt;
-      if (car.dir > 0 && car.x > W + 100) car.x = -110;
-      if (car.dir < 0 && car.x < -110) car.x = W + 100;
-    }
-
-    updateAgents(dt);
-  }
-
+  var last = 0;
+  var elapsed = 0;
   function loop(now) {
-    var dt = Math.min(0.05, (now - (loop.last || now)) / 1000);
-    loop.last = now;
-    if (running) update(dt * speed);
-    draw(now);
-    updateStats();
-    renderSidebar();
     requestAnimationFrame(loop);
+    var dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    last = now;
+    if (running) update(dt * speed);
+    elapsed += dt * speed;
+    render();
+    updateStats();
+    if (Math.random() < 0.05) renderSidebar();
   }
+  requestAnimationFrame(loop);
 
-  function canvasPos(ev) {
-    var r = canvas.getBoundingClientRect();
-    return { x: ev.clientX - r.left, y: ev.clientY - r.top };
-  }
-
-  function hitTest(pos) {
-    for (var i = buildings.length - 1; i >= 0; i--) {
-      var b = buildings[i];
-      if (pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y && pos.y <= b.y + b.h) {
-        return { kind: "building", id: b.id };
-      }
-    }
-    for (var j = 0; j < agents.length; j++) {
-      var a = agents[j];
-      if (Math.hypot(pos.x - a.x, pos.y - a.y) < 30) {
-        return { kind: "agent", id: a.id };
-      }
-    }
-    return null;
-  }
-
-  canvas.addEventListener("click", function (ev) {
-    selected = hitTest(canvasPos(ev));
-    renderSidebar();
-  });
-
-  canvas.addEventListener("mousemove", function (ev) {
-    canvas.style.cursor = hitTest(canvasPos(ev)) ? "pointer" : "default";
-  });
-
-  document.getElementById("btnPause").addEventListener("click", function () {
-    running = !running;
-    this.textContent = running ? "Pause" : "Resume";
-  });
-
-  document.getElementById("btnSpeed").addEventListener("click", function () {
-    speed = speed === 1 ? 2 : speed === 2 ? 3 : 1;
-    this.textContent = "Speed " + speed + "\u00D7";
-  });
-
-  document.getElementById("btnReset").addEventListener("click", function () {
-    PROJECTS.forEach(function (p) { done[p.id] = 0; });
-    elapsed = 0;
-    particles = [];
-    allShipped = false;
-    agents.forEach(function (a) {
-      a.state = "plaza";
-      a.timer = 0;
-      a.target = null;
-      a.workTimer = 0;
-      a.status = "Gathering";
-    });
-    renderSidebar();
-  });
-
-  document.addEventListener("keydown", function (ev) {
-    if (ev.code === "Space") {
-      ev.preventDefault();
-      document.getElementById("btnPause").click();
-    }
-  });
-
-  window.addEventListener("resize", resize);
-
-  if (window.ResizeObserver) {
-    new ResizeObserver(function () { resize(); }).observe(wrap);
-  } else {
-    window.addEventListener("resize", resize);
-  }
-
-  resize();
-  requestAnimationFrame(function (t) { loop.last = t; loop(t); });
-
-  window.__city = {
+  window.__city3D = {
     buildings: buildings,
     agents: agents,
     cars: cars,
+    renderer: renderer,
     get counts() { return { buildings: buildings.length, tasks: totalTasks() }; }
   };
 })();
